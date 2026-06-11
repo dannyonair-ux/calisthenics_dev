@@ -1,0 +1,2172 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <link rel="icon" type="image/png" href="icona.png">
+<link rel="apple-touch-icon" href="icona.png">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0f1117">
+  <link rel="manifest" href="manifest.json">
+<title>Zero2Hero</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0f1117;--surface:#181c26;--surface2:#1f2435;--border:rgba(255,255,255,0.07);
+  --accent:#c8f55a;--accent2:#5af5c8;--accent3:#f55a8c;
+  --text:#f0f0ec;--muted:#8890a8;
+  --push:#f55a8c;--pull:#5af5c8;--legs:#f5c85a;--core:#5a8cf5;--full:#c8f55a;
+  --r:14px;--r-sm:8px;
+  --fh:'Syne',sans-serif;--fm:'DM Mono',monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html{height:100%}
+body{height:100%;background:var(--bg);color:var(--text);font-family:var(--fm);overflow:hidden}
+
+/* SPLASH */
+#splash{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:1000;gap:10px;transition:opacity 0.5s}
+#splash .logo{font-family:var(--fh);font-size:clamp(28px,10vw,52px);font-weight:800;color:var(--accent);letter-spacing:-2px;text-align:center;padding:0 16px}
+#splash .sub{font-size:clamp(9px,3vw,11px);color:var(--muted);letter-spacing:3px;text-align:center;padding:0 16px}
+#splash.hide{opacity:0;pointer-events:none}
+
+/* APP SHELL - fixed layout, scroll only inside content */
+#app{position:fixed;inset:0;display:flex;flex-direction:column;overflow:hidden}
+
+/* TOP BAR */
+.topbar{flex-shrink:0;padding:14px 20px 10px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);background:var(--bg)}
+.topbar-logo{font-family:var(--fh);font-size:22px;font-weight:800;color:var(--accent);letter-spacing:-1px}
+.topbar-date{font-size:11px;color:var(--muted);margin-top:2px}
+.topbar-streak{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--accent)}
+.streak-dot{width:8px;height:8px;border-radius:50%;background:var(--accent)}
+
+/* DAY TABS */
+.day-tabs{flex-shrink:0;display:flex;gap:6px;padding:10px 20px;overflow-x:auto;scrollbar-width:none;background:var(--bg);border-bottom:1px solid var(--border)}
+.day-tabs::-webkit-scrollbar{display:none}
+.day-tab{flex-shrink:0;padding:6px 14px;border-radius:20px;font-size:11px;font-weight:500;font-family:var(--fh);border:1px solid var(--border);background:var(--surface);color:var(--muted);cursor:pointer;transition:all 0.2s}
+.day-tab.today{border-color:var(--accent);color:var(--accent)}
+.day-tab.active{background:var(--accent);color:var(--bg);border-color:var(--accent);font-weight:700}
+.day-tab.done-tab{border-color:rgba(200,245,90,0.3);color:rgba(200,245,90,0.5)}
+
+/* MAIN CONTENT AREA — THIS IS THE SCROLLABLE PART */
+#main-view{flex:1;overflow:hidden;display:flex;flex-direction:column;min-height:0}
+.scroll-area{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 16px 100px}
+
+/* HISTORY VIEW */
+#history-view{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 16px 100px;display:none}
+#history-view.visible{display:block}
+#main-view.hidden{display:none}
+
+/* BOTTOM NAV */
+.bottom-bar{flex-shrink:0;background:var(--bg);border-top:1px solid var(--border);padding:12px 24px env(safe-area-inset-bottom,20px);display:flex;justify-content:space-around}
+.nav-btn{display:flex;flex-direction:column;align-items:center;gap:4px;background:none;border:none;color:var(--muted);font-family:var(--fm);font-size:10px;cursor:pointer;transition:color 0.2s;padding:4px 16px}
+.nav-btn.active{color:var(--accent)}
+.nav-icon{font-size:20px}
+
+/* DAY HEADER */
+.day-header{padding:14px 0 10px}
+.day-name{font-family:var(--fh);font-size:26px;font-weight:800;letter-spacing:-1px;line-height:1}
+.day-meta{display:flex;align-items:center;gap:8px;margin-top:6px;flex-wrap:wrap}
+.focus-badge{padding:3px 10px;border-radius:20px;font-size:10px;font-weight:600;font-family:var(--fh);letter-spacing:1px}
+.day-progress{margin-top:10px;height:3px;background:var(--surface2);border-radius:2px;overflow:hidden}
+.day-progress-fill{height:100%;background:var(--accent);border-radius:2px;transition:width 0.4s}
+
+/* PHASE CARDS (warmup/cooldown/rest) */
+.phase-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:12px 14px;margin-bottom:10px}
+.phase-label{font-size:9px;color:var(--muted);letter-spacing:2px;font-family:var(--fh);font-weight:600;margin-bottom:6px}
+.phase-row{display:flex;align-items:flex-start;gap:10px;margin-bottom:6px}
+.phase-row:last-child{margin-bottom:0}
+.phase-icon{font-size:14px;flex-shrink:0;margin-top:1px}
+.phase-text{font-size:12px;color:var(--text);line-height:1.5}
+.phase-note{font-size:11px;color:var(--muted);line-height:1.5;margin-top:2px}
+.rest-chip{display:inline-flex;align-items:center;gap:5px;background:rgba(200,245,90,0.1);border:1px solid rgba(200,245,90,0.2);border-radius:20px;padding:3px 10px;font-size:11px;color:var(--accent);margin:8px 0 4px}
+
+/* EXERCISE CARD */
+.ex-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);margin-bottom:10px;overflow:hidden;transition:border-color 0.2s}
+.ex-card.done-card{border-color:rgba(200,245,90,0.3);background:rgba(200,245,90,0.03)}
+.ex-header{padding:12px 14px;cursor:pointer;display:flex;align-items:center;gap:10px}
+.ex-num{width:30px;height:30px;border-radius:50%;border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--muted);flex-shrink:0;font-family:var(--fh);font-weight:700;transition:all 0.2s}
+.ex-card.done-card .ex-num{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+.ex-main{flex:1;min-width:0}
+.ex-name{font-family:var(--fh);font-size:14px;font-weight:700}
+.ex-sets-line{font-size:12px;color:var(--muted);margin-top:2px}
+.ex-level-row{display:flex;align-items:center;gap:6px;margin-top:4px;flex-wrap:wrap}
+.lv-badge{font-size:9px;padding:2px 7px;border-radius:10px;font-family:var(--fh);font-weight:700;letter-spacing:0.5px}
+.lv1{background:rgba(200,245,90,0.15);color:var(--accent)}
+.lv2{background:rgba(245,200,90,0.15);color:var(--legs)}
+.lv3{background:rgba(245,90,140,0.15);color:var(--push)}
+.lv4{background:rgba(90,140,245,0.15);color:var(--core)}
+.lv5{background:rgba(90,245,200,0.15);color:var(--pull)}
+.lv6{background:rgba(180,90,245,0.15);color:#c85af5}
+.consec-dots{display:flex;gap:3px}
+.cdot{width:7px;height:7px;border-radius:50%;border:1px solid var(--muted)}
+.cdot.filled{background:var(--accent);border-color:var(--accent)}
+.ex-chevron{color:var(--muted);font-size:16px;transition:transform 0.25s;flex-shrink:0}
+.ex-card.open .ex-chevron{transform:rotate(180deg)}
+
+/* EXPANDED DETAIL */
+.ex-detail{max-height:0;overflow:hidden;transition:max-height 0.35s ease}
+.ex-card.open .ex-detail{max-height:800px}
+.ex-detail-inner{padding:4px 14px 14px;border-top:1px solid var(--border)}
+
+.prog-bar-wrap{margin:10px 0 8px}
+.prog-bar-label{display:flex;justify-content:space-between;font-size:10px;color:var(--muted);margin-bottom:4px}
+.prog-track{height:4px;background:var(--surface2);border-radius:2px;display:flex;gap:2px}
+.prog-seg{flex:1;height:100%;border-radius:1px;transition:background 0.3s}
+.prog-seg.seg-done{background:var(--accent)}
+.prog-seg.seg-current{background:rgba(200,245,90,0.4)}
+.prog-seg.seg-future{background:var(--surface2)}
+
+.muscles-tag{display:inline-block;padding:3px 10px;background:var(--surface2);border-radius:20px;font-size:10px;color:var(--muted);margin-bottom:8px}
+.video-btn{display:flex;align-items:center;gap:8px;padding:10px 12px;background:rgba(90,140,245,0.1);border:1px solid rgba(90,140,245,0.25);border-radius:var(--r-sm);color:var(--core);font-size:12px;text-decoration:none;margin-bottom:10px}
+.play-icon{width:22px;height:22px;border-radius:50%;background:var(--core);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.play-icon svg{width:10px;fill:var(--bg)}
+.ex-tip{font-size:12px;color:var(--accent2);padding:10px 12px;background:rgba(90,245,200,0.06);border-radius:var(--r-sm);margin-bottom:10px;line-height:1.5}
+.ex-steps{list-style:none;margin-bottom:10px}
+.ex-steps li{font-size:12px;color:var(--muted);padding:5px 0;border-bottom:1px solid var(--border);display:flex;gap:8px}
+.ex-steps li:last-child{border-bottom:none}
+.step-n{color:var(--accent);font-weight:700;flex-shrink:0}
+
+.next-box{background:rgba(200,245,90,0.05);border:1px solid rgba(200,245,90,0.15);border-radius:var(--r-sm);padding:10px 12px;margin-bottom:10px}
+.next-label{font-size:9px;color:rgba(200,245,90,0.6);letter-spacing:1.5px;font-family:var(--fh);margin-bottom:3px}
+.next-name{font-size:12px;color:var(--accent);font-family:var(--fh);font-weight:700}
+.next-sub{font-size:11px;color:var(--muted);margin-top:2px}
+
+/* LOG */
+.log-section{padding:10px 14px;background:var(--surface2);border-top:1px solid var(--border)}
+.log-label{font-size:9px;color:var(--muted);letter-spacing:1.5px;font-family:var(--fh);margin-bottom:8px}
+.log-sets{display:flex;gap:6px;flex-wrap:wrap}
+.set-btn{min-width:56px;padding:7px 10px;border-radius:var(--r-sm);background:var(--surface);border:1px solid var(--border);color:var(--muted);font-size:11px;font-family:var(--fm);cursor:pointer;text-align:center;transition:all 0.15s;display:flex;flex-direction:column;align-items:center;gap:2px}
+.set-btn .set-lbl{font-size:9px;color:var(--muted)}
+.set-btn.set-done{border-color:var(--accent);color:var(--accent);background:rgba(200,245,90,0.08)}
+.set-btn.set-done .set-lbl{color:rgba(200,245,90,0.5)}
+
+/* TOAST */
+.toast{position:fixed;top:80px;left:50%;transform:translateX(-50%) translateY(-10px);background:var(--accent);color:var(--bg);padding:12px 20px;border-radius:var(--r);font-family:var(--fh);font-size:13px;font-weight:700;z-index:900;opacity:0;transition:all 0.35s;pointer-events:none;white-space:nowrap;max-width:90vw;text-align:center}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* MODAL */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.8);display:flex;align-items:flex-end;z-index:800;opacity:0;pointer-events:none;transition:opacity 0.25s}
+.modal-overlay.open{opacity:1;pointer-events:all}
+.modal-sheet{width:100%;background:var(--surface);border-radius:24px 24px 0 0;padding:24px 24px calc(32px + env(safe-area-inset-bottom,0px));transform:translateY(100%);transition:transform 0.3s cubic-bezier(0.34,1.56,0.64,1)}
+.modal-overlay.open .modal-sheet{transform:translateY(0)}
+.modal-handle{width:36px;height:4px;background:var(--border);border-radius:2px;margin:0 auto 20px}
+.modal-title{font-family:var(--fh);font-size:17px;font-weight:700;margin-bottom:3px}
+.modal-sub{font-size:12px;color:var(--muted);margin-bottom:22px}
+.rep-picker{display:flex;align-items:center;justify-content:center;gap:28px;margin-bottom:24px}
+.rep-btn{width:52px;height:52px;border-radius:50%;background:var(--surface2);border:1px solid var(--border);color:var(--text);font-size:28px;cursor:pointer;display:flex;align-items:center;justify-content:center;-webkit-tap-highlight-color:transparent}
+.rep-num{font-family:var(--fh);font-size:56px;font-weight:800;color:var(--accent);min-width:90px;text-align:center;line-height:1}
+.modal-confirm{width:100%;padding:16px;background:var(--accent);color:var(--bg);border:none;border-radius:var(--r);font-family:var(--fh);font-size:16px;font-weight:700;cursor:pointer}
+.modal-skip{width:100%;padding:12px;background:none;border:none;color:var(--muted);font-family:var(--fm);font-size:13px;cursor:pointer;margin-top:6px}
+
+/* REST DAY */
+.rest-view{padding:32px 0;text-align:center}
+.rest-emoji{font-size:56px;margin-bottom:16px}
+.rest-title{font-family:var(--fh);font-size:26px;font-weight:800;margin-bottom:8px}
+.rest-desc{font-size:13px;color:var(--muted);line-height:1.7}
+.rest-activities{margin-top:20px;display:flex;flex-direction:column;gap:8px}
+.rest-act{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-sm);padding:12px 14px;font-size:13px;color:var(--muted);text-align:left}
+
+/* HISTORY */
+.hist-title{font-family:var(--fh);font-size:22px;font-weight:800;padding:18px 0 14px}
+.hist-entry{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:12px 14px;margin-bottom:10px}
+.hist-day{font-family:var(--fh);font-size:13px;font-weight:700;color:var(--accent)}
+.hist-date{font-size:11px;color:var(--muted);margin-bottom:8px}
+.hist-ex{font-size:12px;color:var(--text);padding:4px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;gap:8px}
+.hist-ex:last-child{border-bottom:none}
+.hist-sets-detail{font-size:11px;color:var(--muted);text-align:right}
+.empty-hist{text-align:center;color:var(--muted);font-size:14px;padding:48px 0;line-height:2}
+  /* EVOLUZIONE */
+#evolution-view{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 0 100px;display:none}
+#evolution-view.visible{display:block}
+.evo-wrap{padding:20px 20px 0}
+.evo-title{font-family:var(--fh);font-size:22px;font-weight:800;color:var(--text);margin-bottom:4px}
+.evo-sub{font-size:12px;color:var(--muted);margin-bottom:20px;line-height:1.5}
+.evo-progress-bar{height:6px;background:var(--surface2);border-radius:3px;overflow:hidden;margin-bottom:6px}
+.evo-progress-fill{height:100%;border-radius:3px;transition:width 0.8s ease;background:linear-gradient(90deg,var(--push),var(--legs),var(--accent))}
+.evo-pct{font-family:var(--fh);font-size:13px;color:var(--accent);margin-bottom:24px}
+.evo-stages{display:flex;flex-direction:column;gap:12px;padding:0 20px 20px}
+.evo-stage{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:14px 16px;display:flex;align-items:center;gap:14px;transition:all 0.3s}
+.evo-stage.unlocked{border-color:rgba(200,245,90,0.3);background:rgba(200,245,90,0.04)}
+.evo-stage.current{border-color:var(--accent);background:rgba(200,245,90,0.08);box-shadow:0 0 12px rgba(200,245,90,0.1)}
+.evo-stage.locked{opacity:0.4}
+.evo-figure{font-size:36px;flex-shrink:0;filter:grayscale(1);transition:filter 0.3s}
+.evo-stage.unlocked .evo-figure{filter:grayscale(0)}
+.evo-stage.current .evo-figure{filter:grayscale(0)}
+.evo-info{flex:1}
+.evo-stage-name{font-family:var(--fh);font-size:14px;font-weight:700;color:var(--muted);margin-bottom:3px}
+.evo-stage.unlocked .evo-stage-name{color:var(--text)}
+.evo-stage.current .evo-stage-name{color:var(--accent)}
+.evo-stage-desc{font-size:11px;color:var(--muted);line-height:1.5}
+.evo-stage-req{font-size:10px;color:var(--muted);margin-top:4px;font-family:var(--fh)}
+.evo-stage.current .evo-stage-req{color:var(--accent)}
+.evo-badge{font-size:10px;padding:2px 8px;border-radius:10px;font-family:var(--fh);font-weight:700;flex-shrink:0}
+.evo-badge.done{background:rgba(200,245,90,0.15);color:var(--accent)}
+.evo-badge.now{background:var(--accent);color:var(--bg)}
+.evo-badge.locked{background:var(--surface2);color:var(--muted)}
+  /* CALENDARIO */
+.cal-header{display:flex;align-items:center;justify-content:space-between;padding:16px 20px 10px;flex-shrink:0}
+.cal-month{font-family:var(--fh);font-size:20px;font-weight:800;color:var(--text)}
+.cal-nav{background:none;border:1px solid var(--border);border-radius:var(--r-sm);color:var(--muted);font-size:18px;width:36px;height:36px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.cal-grid-wrap{padding:0 16px;flex-shrink:0}
+.cal-dow{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:4px}
+.cal-dow-cell{text-align:center;font-size:10px;color:var(--muted);font-family:var(--fh);padding:4px 0}
+.cal-days{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.cal-day{aspect-ratio:1;border-radius:var(--r-sm);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer;position:relative;border:1px solid transparent;transition:all 0.15s}
+.cal-day.empty{cursor:default}
+.cal-day.today{border-color:var(--accent)}
+.cal-day.selected{background:var(--surface2)}
+.cal-day-num{font-size:12px;font-family:var(--fh);font-weight:600;color:var(--muted)}
+.cal-day.today .cal-day-num{color:var(--accent)}
+.cal-day.has-data .cal-day-num{color:var(--text)}
+.cal-dot{width:6px;height:6px;border-radius:50%}
+.cal-detail-wrap{padding:12px 16px 100px;overflow-y:auto}
+.cal-detail-date{font-family:var(--fh);font-size:16px;font-weight:700;color:var(--accent);margin-bottom:12px}
+.cal-detail-ex{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:12px 14px;margin-bottom:8px}
+.cal-detail-name{font-family:var(--fh);font-size:13px;font-weight:700;color:var(--text);margin-bottom:4px}
+.cal-detail-sets{font-size:12px;color:var(--muted)}
+.cal-empty-day{text-align:center;color:var(--muted);font-size:13px;padding:24px 0}
+  /* ESERCIZI SUGGERITI */
+.suggested-list{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
+.suggested-ex{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:12px 14px;cursor:pointer;transition:all 0.2s}
+.suggested-ex.selected{border-color:var(--accent);background:rgba(200,245,90,0.06)}
+.suggested-ex-header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.suggested-ex-name{font-family:var(--fh);font-size:13px;font-weight:700;color:var(--text)}
+.suggested-ex.selected .suggested-ex-name{color:var(--accent)}
+.suggested-ex-meta{font-size:11px;color:var(--muted);margin-top:3px}
+.suggested-ex-tag{font-size:9px;padding:2px 8px;border-radius:10px;font-family:var(--fh);font-weight:700;flex-shrink:0}
+.tag-push{background:rgba(245,90,140,0.15);color:var(--push)}
+.tag-pull{background:rgba(90,245,200,0.15);color:var(--pull)}
+.tag-core{background:rgba(90,140,245,0.15);color:var(--core)}
+.tag-mob{background:rgba(245,200,90,0.15);color:var(--legs)}
+.suggested-ex-detail{display:none;margin-top:10px;padding-top:10px;border-top:1px solid var(--border)}
+.suggested-ex.selected .suggested-ex-detail{display:block}
+.suggested-ex-steps{list-style:none;margin:6px 0 10px}
+.suggested-ex-steps li{font-size:12px;color:var(--muted);padding:4px 0;border-bottom:1px solid var(--border);display:flex;gap:8px}
+.suggested-ex-steps li:last-child{border-bottom:none}
+.suggested-add-btn{width:100%;padding:11px;background:var(--accent);border:none;border-radius:var(--r-sm);color:var(--bg);font-family:var(--fh);font-size:13px;font-weight:700;cursor:pointer;margin-top:6px}
+.suggest-toggle-btn{width:100%;padding:13px;background:none;border:1px solid rgba(90,140,245,0.3);border-radius:var(--r);color:var(--core);font-family:var(--fm);font-size:13px;cursor:pointer;margin-bottom:8px;display:flex;align-items:center;justify-content:center;gap:8px}
+  /* TIMER */
+.timer-bar{background:var(--surface2);border-radius:0 0 var(--r) var(--r);padding:10px 14px;border-top:1px solid var(--border)}
+.timer-display{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.timer-countdown{font-family:var(--fh);font-size:28px;font-weight:800;color:var(--accent);min-width:60px}
+.timer-countdown.warning{color:var(--legs)}
+.timer-countdown.urgent{color:var(--push)}
+.timer-label{font-size:10px;color:var(--muted);letter-spacing:1.5px;font-family:var(--fh)}
+.timer-track{height:3px;background:var(--border);border-radius:2px;margin-top:6px;overflow:hidden}
+.timer-fill{height:100%;background:var(--accent);border-radius:2px;transition:width 0.9s linear}
+.timer-fill.warning{background:var(--legs)}
+.timer-fill.urgent{background:var(--push)}
+.iso-start-btn{width:100%;padding:11px;background:rgba(200,245,90,0.1);border:1px solid rgba(200,245,90,0.3);border-radius:var(--r-sm);color:var(--accent);font-family:var(--fh);font-size:13px;font-weight:700;cursor:pointer;margin-top:8px}
+</style>
+</head>
+<body>
+
+<div id="splash">
+  <div class="logo">Zero2Hero</div>
+  <div class="sub">PROGRESSIONE CONTINUA</div>
+</div>
+
+<div id="app">
+  <div class="topbar">
+    <div>
+      <div class="topbar-logo">Zero2Hero</div>
+      <div class="topbar-date" id="topbar-date"></div>
+    </div>
+    <div class="topbar-streak"><div class="streak-dot"></div><span id="streak-count">0 giorni</span></div>
+  </div>
+
+  <div id="main-view">
+    <div class="day-tabs" id="day-tabs"></div>
+    <div class="scroll-area" id="scroll-area"></div>
+  </div>
+
+   <div id="evolution-view">
+    <div id="evo-content"></div>
+  </div>
+  <div id="history-view">
+    <div id="cal-header"></div>
+    <div id="cal-grid"></div>
+    <div id="cal-detail"></div>
+  </div>
+
+  <div class="bottom-bar">
+    <button class="nav-btn active" id="nav-today" onclick="showMain()"><span class="nav-icon">⚡</span><span>Oggi</span></button>
+    <button class="nav-btn" id="nav-hist" onclick="showHistory()"><span class="nav-icon">📋</span><span>Storico</span></button>
+    <button class="nav-btn" id="nav-evo" onclick="showEvolution()"><span class="nav-icon">🧬</span><span>Evoluzione</span></button>
+  </div>
+
+<div class="toast" id="toast"></div>
+
+<div class="modal-overlay" id="modal">
+  <div class="modal-sheet">
+    <div class="modal-handle"></div>
+    <div class="modal-title" id="modal-title"></div>
+    <div class="modal-sub" id="modal-sub"></div>
+    <div class="rep-picker">
+      <button class="rep-btn" onclick="changeRep(-1)">−</button>
+      <div class="rep-num" id="rep-num">10</div>
+      <button class="rep-btn" onclick="changeRep(+1)">+</button>
+    </div>
+    <button class="modal-confirm" onclick="confirmRep()">✓ Conferma serie</button>
+    <button class="modal-skip" onclick="closeModal()">Annulla</button>
+  </div>
+</div>
+
+<script>
+// ─────────────────────────────────────────────────────────────
+// PROGRESSION CHAINS
+// Partenza calibrata su 2 settimane pregresse + prestazione di oggi
+// ─────────────────────────────────────────────────────────────
+const CHAINS = {
+
+  // GIORNO 1 — PUSH ─────────────────────────────────────────
+
+  pushup: [
+    // LV 0 — punto di partenza: già a 3×10 sulle ginocchia
+    { name:"Flessioni sulle ginocchia", sets:3, reps:10, iso:false,
+      sets_label:"3 × 10 rip", rest:"90 sec tra le serie",
+      tip:"Sei già a 10 rip per 3 serie: mantieni la forma perfetta. Gomiti a 45°, non a 90°.",
+      muscles:"Petto · spalle · tricipiti",
+      steps:["Mani a larghezza spalle, ginocchia a terra","Linea retta ginocchia → testa","Scendi lento (2 sec), petto sfiora il suolo","Spingi su espirando. Gomiti a 45°"],
+      ytq:"flessioni sulle ginocchia forma corretta tutorial" },
+    { name:"Flessioni sulle ginocchia (3×12)", sets:3, reps:12, iso:false,
+      sets_label:"3 × 12 rip", rest:"90 sec tra le serie",
+      tip:"Volume aumentato. Se le ultime 2 rip dell'ultima serie sono pulite, sei pronto al livello successivo.",
+      muscles:"Petto · spalle · tricipiti",
+      steps:["Stessa forma del livello precedente","Concentrati sulla discesa lenta (3 sec)","Spingi su esplosivo","Ultima serie al limite: forma prima di tutto"],
+      ytq:"flessioni ginocchia tutorial volume" },
+    { name:"Flessioni sulle ginocchia + negative (3×8+3)", sets:3, reps:8, iso:false,
+      sets_label:"3 × 8 rip + 3 negative", rest:"90 sec tra le serie",
+      tip:"8 normali, poi 3 negative lentissime (5 sec giù). Le negative costruiscono forza più in fretta.",
+      muscles:"Petto · spalle · tricipiti (eccentrico)",
+      steps:["8 flessioni normali sulle ginocchia","Poi 3 negative: parti in alto, scendi in 5 secondi","Arriva al suolo con controllo","Aiutati con le ginocchia per tornare su"],
+      ytq:"flessioni negative tutorial forza" },
+    { name:"Flessioni tradizionali (3×5)", sets:3, reps:5, iso:false,
+      sets_label:"3 × 5 rip", rest:"2 min tra le serie",
+      tip:"Solo 5 rip, ma tutte perfette. Se non riesci, finisci la serie sulle ginocchia senza vergogna.",
+      muscles:"Petto · spalle · tricipiti",
+      steps:["Corpo rigido dalla testa ai talloni — nessuna gobba","Mani leggermente più larghe delle spalle","Scendi lento (2 sec), torace al suolo","Spingi su veloce espirando"],
+      ytq:"flessioni tradizionali forma perfetta tutorial" },
+    { name:"Flessioni tradizionali (3×8)", sets:3, reps:8, iso:false,
+      sets_label:"3 × 8 rip", rest:"2 min tra le serie",
+      tip:"8 rip consecutive pulite per 3 serie: sei diventato forte.",
+      muscles:"Petto · spalle · tricipiti",
+      steps:["Posizione plank rigida","Gomiti a 45°","Petto tocca il suolo","Spingi esplosivo"],
+      ytq:"flessioni perfette tutorial italiano" },
+    { name:"Flessioni tradizionali (3×12)", sets:3, reps:12, iso:false,
+      sets_label:"3 × 12 rip", rest:"90 sec tra le serie",
+      tip:"12 rip pulite. Da qui in poi le varianti si fanno interessanti.",
+      muscles:"Petto · spalle · tricipiti",
+      steps:["Stessa forma","Ritmo costante, no affanni","Ultimo set al limite","Forma > velocità"],
+      ytq:"flessioni 12 ripetizioni tutorial" },
+    { name:"Flessioni a diamante (3×8)", sets:3, reps:8, iso:false,
+      sets_label:"3 × 8 rip", rest:"2 min tra le serie",
+      tip:"Mani vicine sotto il petto. Isola i tricipiti e il petto interno.",
+      muscles:"Tricipiti · petto interno · spalle",
+      steps:["Mani vicine: pollici e indici si sfiorano","Corpo rigido","Gomiti vicini al busto nella discesa","Spingi su"],
+      ytq:"diamond push up tutorial tricipiti" },
+    { name:"Archer push-up (3×6 per lato)", sets:3, reps:6, iso:false,
+      sets_label:"3 × 6 rip/lato", rest:"2 min tra le serie",
+      tip:"Precursore della flessione a un braccio. Mani larghissime, tutto il peso su un lato.",
+      muscles:"Petto · spalle · tricipiti (unilaterale)",
+      steps:["Mani molto larghe, quasi a braccia tese","Sposta il peso su un lato piegando quel gomito","L'altro braccio rimane quasi teso di supporto","Spingi su e ripeti dall'altro lato"],
+      ytq:"archer push up tutorial progressione" }
+  ],
+
+  dips: [
+    // LV 0 — punto di partenza: 3×8 gambe piegate
+    { name:"Dips su sedia (gambe piegate)", sets:3, reps:8, iso:false,
+      sets_label:"3 × 8 rip", rest:"90 sec tra le serie",
+      tip:"Punto di partenza corretto. Schiena vicina alla sedia, scendi fino a 90° ai gomiti.",
+      muscles:"Tricipiti · spalle · petto basso",
+      steps:["Mani ai bordi di una sedia, dita in avanti","Piedi piegati a terra, vicini alla sedia","Scendi lento fino a 90° ai gomiti","Spingi su espirando. Non bloccare i gomiti in cima"],
+      ytq:"dips sedia gambe piegate tutorial" },
+    { name:"Dips su sedia (gambe piegate, 3×12)", sets:3, reps:12, iso:false,
+      sets_label:"3 × 12 rip", rest:"90 sec tra le serie",
+      tip:"Volume aumentato. Se l'ultima serie fa bruciare i tricipiti, sei sulla strada giusta.",
+      muscles:"Tricipiti · spalle · petto basso",
+      steps:["Stessa forma del livello 1","Concentrati sul controllo nella discesa","Ultime 3 rip al limite","Forma prima del volume"],
+      ytq:"dips sedia volume tutorial" },
+    { name:"Dips su sedia (gambe tese)", sets:3, reps:8, iso:false,
+      sets_label:"3 × 8 rip", rest:"2 min tra le serie",
+      tip:"Gambe tese aumentano il peso. Busto verticale, schiena vicina alla sedia.",
+      muscles:"Tricipiti · spalle · petto basso",
+      steps:["Piedi tesi in avanti, talloni a terra","Schiena vicina alla sedia","Scendi controllato a 90°","Spingi su espirando"],
+      ytq:"dips gambe tese tutorial" },
+    { name:"Dips elevati (piedi su seconda sedia)", sets:3, reps:8, iso:false,
+      sets_label:"3 × 8 rip", rest:"2 min tra le serie",
+      tip:"Piedi su una seconda sedia: quasi tutto il peso del corpo. Livello avanzato.",
+      muscles:"Tricipiti · spalle · petto basso",
+      steps:["Mani su sedia A, piedi su sedia B","Corpo parallelo al suolo","Scendi lento controllato a 90°","Spingi su espirando"],
+      ytq:"elevated dips due sedie tutorial" },
+    { name:"Dips elevati (3×12)", sets:3, reps:12, iso:false,
+      sets_label:"3 × 12 rip", rest:"2 min tra le serie",
+      tip:"12 rip con tutto il peso: tricipiti da atleta.",
+      muscles:"Tricipiti · spalle · petto basso (alta intensità)",
+      steps:["Stessa forma dips elevati","Controllo totale nella discesa","Spingi esplosivo","No rimbalzo in basso"],
+      ytq:"elevated dips advanced tutorial" }
+  ],
+
+  wallpushup_shoulder: [
+    // LV 0 — punto di partenza: diamond push-up al muro 3×10 (fatto oggi)
+    { name:"Diamond push-up al muro (3×10)", sets:3, reps:10, iso:false,
+      sets_label:"3 × 10 rip", rest:"90 sec tra le serie",
+      tip:"L'hai già fatto oggi! Mani a diamante al muro, gomiti vicini al corpo.",
+      muscles:"Tricipiti · spalle · petto interno",
+      steps:["In piedi di fronte al muro a braccia tese","Mani vicine al muro: pollici e indici si toccano (diamante)","Scendi piegando i gomiti vicini al corpo","Spingi su espirando"],
+      ytq:"diamond push up muro tutorial" },
+    { name:"Diamond push-up al muro (3×15)", sets:3, reps:15, iso:false,
+      sets_label:"3 × 15 rip", rest:"90 sec tra le serie",
+      tip:"Volume aumentato. Puoi avvicinarti di più al muro per aumentare l'angolo.",
+      muscles:"Tricipiti · spalle",
+      steps:["Stessa forma","Piedi più vicini al muro per aumentare difficoltà","Gomiti vicini al corpo","Controlla la discesa"],
+      ytq:"wall diamond push up progressione" },
+    { name:"Pike push-up sulle ginocchia", sets:3, reps:8, iso:false,
+      sets_label:"3 × 8 rip", rest:"90 sec tra le serie",
+      tip:"Versione facilitata del pike: ginocchia a terra, sedere alto a formare una V.",
+      muscles:"Spalle anteriori · tricipiti",
+      steps:["Ginocchia a terra, mani più avanti","Sedere alto: forma una V rovesciata","Piega i gomiti portando la testa verso il suolo","Spingi su dalle spalle"],
+      ytq:"pike push up ginocchia tutorial" },
+    { name:"Pike push-up (piedi a terra)", sets:3, reps:8, iso:false,
+      sets_label:"3 × 8 rip", rest:"2 min tra le serie",
+      tip:"Piedi a terra: corpo a V. Più verticale sei, più lavora la spalla.",
+      muscles:"Spalle · tricipiti",
+      steps:["Piedi a terra, sedere alto","Testa tra le braccia, guarda indietro","Piega i gomiti lateralmente","Spingi su dalle spalle"],
+      ytq:"pike push up piedi terra tutorial" },
+    { name:"Pike push-up con piedi elevati (sedia)", sets:3, reps:8, iso:false,
+      sets_label:"3 × 8 rip", rest:"2 min tra le serie",
+      tip:"Piedi su sedia: angolo quasi verticale. Molto vicino alle handstand push-up.",
+      muscles:"Spalle (alta intensità) · tricipiti",
+      steps:["Piedi su sedia, mani a terra","Corpo a V stretta, quasi verticale","Scendi portando la testa tra le mani","Spingi su forte"],
+      ytq:"pike push up elevated feet tutorial" }
+  ],
+
+  plank: [
+    // LV 0 — punto di partenza: 3×35" (fatto oggi)
+    { name:"Plank su avambracci (3×35\")", sets:3, reps:35, iso:true,
+      sets_label:"3 × 35 sec", rest:"60 sec tra le serie",
+      tip:"Punto di partenza: già a 35\". Respira regolarmente, non trattenere il fiato.",
+      muscles:"Core · spalle · stabilizzatori",
+      steps:["Avambracci a terra, gomiti sotto le spalle","Corpo rigido: nessuna gobba, nessun sedere alto","Contrai addominali come aspettando un pugno","Respira regolarmente"],
+      ytq:"plank avambracci forma corretta tutorial" },
+    { name:"Plank su avambracci (3×50\")", sets:3, reps:50, iso:true,
+      sets_label:"3 × 50 sec", rest:"60 sec tra le serie",
+      tip:"50 secondi. Se tremi ma tieni la forma, conta. Se la forma crolla, fermati.",
+      muscles:"Core · spalle · stabilizzatori",
+      steps:["Stessa forma","Occhi a terra, collo neutro","Contrai glutei oltre agli addominali","Respira, non cedere"],
+      ytq:"plank 50 secondi tutorial" },
+    { name:"Plank su braccia tese (3×30\")", sets:3, reps:30, iso:true,
+      sets_label:"3 × 30 sec", rest:"60 sec tra le serie",
+      tip:"Braccia tese aumenta il lavoro delle spalle. Più difficile degli avambracci.",
+      muscles:"Core · spalle · petto stabilizzatori",
+      steps:["Mani a terra, braccia tese, gomiti non bloccati","Corpo rigido dalla testa ai talloni","Spingi il suolo lontano con le mani","Contrai tutto"],
+      ytq:"plank braccia tese high plank tutorial" },
+    { name:"Plank con sollevamento braccio alternato", sets:3, reps:10, iso:false,
+      sets_label:"3 × 10 rip (5/lato)", rest:"90 sec tra le serie",
+      tip:"Solleva un braccio teso per 2 sec alternando. L'instabilità forza il core a lavorare il doppio.",
+      muscles:"Core · obliqui · spalle stabilizzatori",
+      steps:["Posizione plank teso","Solleva lentamente il braccio dx in avanti","Tieni 2 sec senza ruotare i fianchi","Abbassa, ripeti con il sinistro"],
+      ytq:"plank arm raise tutorial core" },
+    { name:"Plank con tocco spalla", sets:3, reps:12, iso:false,
+      sets_label:"3 × 12 rip (6/lato)", rest:"90 sec tra le serie",
+      tip:"Tocca la spalla opposta senza ruotare il bacino. Anti-rotazione pura.",
+      muscles:"Core · obliqui anti-rotazione",
+      steps:["Posizione plank teso","Tocca la spalla sinistra con la mano destra","Ritorna senza ruotare","Alterna: sinistra tocca destra"],
+      ytq:"plank shoulder tap tutorial anti-rotation" }
+  ],
+
+  // GIORNO 2 — LEGS ──────────────────────────────────────────
+
+  squat: [
+    // LV 0 — 2 settimane pregresse: già a 3×10 squat
+    { name:"Squat (3×12)", sets:3, reps:12, iso:false,
+      sets_label:"3 × 12 rip", rest:"90 sec tra le serie",
+      tip:"Già a 3×10 da 2 settimane: alziamo il volume. Scendi come su una sedia invisibile.",
+      muscles:"Quadricipiti · glutei · femorali",
+      steps:["Piedi larghezza spalle, punta a ore 11 e 1","Schiena dritta, petto su, sguardo avanti","Scendi lento (3 sec) finché le cosce sono parallele","Risali espirando, spingi sui talloni"],
+      ytq:"squat corpo libero forma corretta italiano" },
+    { name:"Squat (4×15)", sets:4, reps:15, iso:false,
+      sets_label:"4 × 15 rip", rest:"90 sec tra le serie",
+      tip:"Volume alto. Senti le cosce bruciare nelle ultime ripetizioni: è normale.",
+      muscles:"Quadricipiti · glutei · femorali",
+      steps:["Stessa forma dello squat base","Discesa lenta 3 sec","4 serie totali","Forma impeccabile fino all'ultima rip"],
+      ytq:"squat volume 4x15 tutorial" },
+    { name:"Squat con pausa isometrica 3 sec", sets:4, reps:10, iso:false,
+      sets_label:"4 × 10 rip", rest:"2 min tra le serie",
+      tip:"3 secondi fermo in basso. Elimina il rimbalzo, aumenta enormemente l'intensità.",
+      muscles:"Quadricipiti · glutei (alta intensità)",
+      steps:["Scendi in squat normale","Tieni la posizione bassa 3 secondi","No rimbalzo, no aiuto dal movimento","Risali lento e controllato"],
+      ytq:"squat isometrico pausa 3 secondi tutorial" },
+    { name:"Squat bulgaro (piede su sedia)", sets:3, reps:8, iso:false,
+      sets_label:"3 × 8 rip/gamba", rest:"2 min tra le serie",
+      tip:"Unilaterale: rivela e corregge gli squilibri tra le gambe. Busto eretto.",
+      muscles:"Quadricipiti · glutei (unilaterale) · equilibrio",
+      steps:["Piede posteriore su una sedia dietro di te","Piede anteriore avanzato (grande passo)","Scendi con il ginocchio post. verso il suolo","Spingi su con la gamba anteriore, busto dritto"],
+      ytq:"squat bulgaro tutorial principianti" },
+    { name:"Pistol squat assistito (porta)", sets:3, reps:6, iso:false,
+      sets_label:"3 × 6 rip/gamba", rest:"2 min tra le serie",
+      tip:"Tieni il bordo di una porta per bilanciare. Precursore del pistol squat puro.",
+      muscles:"Quadricipiti · glutei · equilibrio (unilaterale avanzato)",
+      steps:["Stai su una gamba vicino a una porta","Tieni il bordo con la mano per bilanciare","Scendi lento sulla gamba singola","Risali spingendo sul tallone"],
+      ytq:"pistol squat assistito porta tutorial" }
+  ],
+
+  lunge: [
+    // LV 0 — già a 3×6/gamba da 2 settimane
+    { name:"Affondi sul posto (3×10/gamba)", sets:3, reps:10, iso:false,
+      sets_label:"3 × 10 rip/gamba", rest:"90 sec tra le serie",
+      tip:"Già a 6/gamba: alziamo a 10. Busto eretto, ginocchio posteriore sfiora il suolo.",
+      muscles:"Quadricipiti · glutei · equilibrio",
+      steps:["In piedi, piedi uniti","Passo lungo in avanti","Ginocchio posteriore a 2-3 cm dal suolo","Risali e torna, poi alterna"],
+      ytq:"affondi tutorial forma corretta italiano" },
+    { name:"Affondi camminati (3×12/gamba)", sets:3, reps:12, iso:false,
+      sets_label:"3 × 12 rip/gamba", rest:"90 sec tra le serie",
+      tip:"Invece di tornare, avanza con il piede successivo. Più dinamico e difficile.",
+      muscles:"Quadricipiti · glutei · coordinazione",
+      steps:["Affondo in avanti","Invece di tornare, porta il piede post. avanti","Continua alternando avanzando","Testa alta, busto dritto"],
+      ytq:"affondi camminati tutorial" },
+    { name:"Affondi laterali (3×10/lato)", sets:3, reps:10, iso:false,
+      sets_label:"3 × 10 rip/lato", rest:"90 sec tra le serie",
+      tip:"Lavora l'adduttore e il gluteo medio, spesso trascurati dagli squat.",
+      muscles:"Adduttori · gluteo medio · quadricipiti",
+      steps:["In piedi, piedi uniti","Passo largo di lato","Scendi sul lato piegando quel ginocchio","L'altra gamba rimane tesa, risali e ripeti"],
+      ytq:"affondi laterali tutorial gambe" },
+    { name:"Affondo bulgaro con pausa (3×8/gamba)", sets:3, reps:8, iso:false,
+      sets_label:"3 × 8 rip/gamba", rest:"2 min tra le serie",
+      tip:"Affondo bulgaro + 2 sec di pausa in basso. Intensità massima.",
+      muscles:"Quadricipiti · glutei (alta intensità unilaterale)",
+      steps:["Piede post. su sedia, passo avanti","Scendi in affondo bulgaro","Tieni 2 secondi in basso","Risali lento, ripeti"],
+      ytq:"affondo bulgaro pausa tutorial" }
+  ],
+
+  glutebridge: [
+    // LV 0 — già a 3×10 da 2 settimane
+    { name:"Glute bridge con pausa (3×15)", sets:3, reps:15, iso:false,
+      sets_label:"3 × 15 rip", rest:"60 sec tra le serie",
+      tip:"Già a 3×10: aggiungiamo volume e pausa. 2 secondi in cima a ogni ripetizione.",
+      muscles:"Glutei · femorali · core",
+      steps:["Sdraiato, ginocchia a 90°, piedi piatti","Spingi i fianchi verso l'alto contraendo i glutei","Tieni 2 secondi in cima strizzando i glutei","Scendi lento, non toccare del tutto"],
+      ytq:"glute bridge pausa tutorial glutei" },
+    { name:"Glute bridge a una gamba (3×10/lato)", sets:3, reps:10, iso:false,
+      sets_label:"3 × 10 rip/lato", rest:"90 sec tra le serie",
+      tip:"Una gamba sola: doppio lavoro per il gluteo. Bacino livellato.",
+      muscles:"Glutei (unilaterale) · femorali · core",
+      steps:["Posizione glute bridge normale","Estendi una gamba verso il soffitto","Spingi il bacino su con la gamba singola","Tieni 2 sec, scendi lento. Poi cambia lato"],
+      ytq:"single leg glute bridge tutorial" },
+    { name:"Hip thrust al muro (piedi al muro, 3×12)", sets:3, reps:12, iso:false,
+      sets_label:"3 × 12 rip", rest:"90 sec tra le serie",
+      tip:"Piedi al muro a 90°: angolo ottimale per l'attivazione massima dei glutei.",
+      muscles:"Glutei · femorali (alta intensità)",
+      steps:["Sdraiato, piedi al muro a 90°","Spingi i fianchi verso il soffitto","Contrai i glutei al massimo in cima","Scendi lento, ripeti"],
+      ytq:"hip thrust muro tutorial glutei" },
+    { name:"Nordic curl (piedi bloccati sotto divano)", sets:3, reps:6, iso:false,
+      sets_label:"3 × 6 rip", rest:"2 min tra le serie",
+      tip:"Esercizio estremo per i femorali. Scendi lentissimo e usa le mani per l'impatto.",
+      muscles:"Femorali (eccentrico massimo) · glutei",
+      steps:["Inginocchiato, piedi bloccati sotto il divano","Scendi in avanti lentissimo (5 sec) mantenendo il corpo rigido","Usa le mani per ammortizzare l'impatto finale","Spingi su con le mani e contrai i femorali per tornare su"],
+      ytq:"nordic curl tutorial femorali a casa" }
+  ],
+
+  calfrise: [
+    { name:"Calf raise a terra (3×20)", sets:3, reps:20, iso:false,
+      sets_label:"3 × 20 rip", rest:"60 sec tra le serie",
+      tip:"Sali lento (2 sec), tieni 1 sec in cima, scendi lento. Non rimbalzare.",
+      muscles:"Gastrocnemio · soleo",
+      steps:["In piedi, piedi a larghezza spalle","Solleva lentamente i talloni il più in alto possibile","Tieni 1 sec in cima","Scendi controllato"],
+      ytq:"calf raise tutorial polpacci" },
+    { name:"Calf raise su gradino (range completo, 3×20)", sets:3, reps:20, iso:false,
+      sets_label:"3 × 20 rip", rest:"60 sec tra le serie",
+      tip:"Sul bordo del gradino scendi più in basso per allungare il muscolo. Range completo = più guadagno.",
+      muscles:"Gastrocnemio · soleo (range completo)",
+      steps:["Un piede sul bordo del gradino, tallone fuori","Scendi il tallone sotto il livello del gradino","Sali sulle punte il più in alto possibile","Tieniti al muro per equilibrio"],
+      ytq:"calf raise gradino range completo tutorial" },
+    { name:"Calf raise a una gamba su gradino (3×15/gamba)", sets:3, reps:15, iso:false,
+      sets_label:"3 × 15 rip/gamba", rest:"90 sec tra le serie",
+      tip:"Una gamba: tutto il peso. Massima attivazione del polpaccio.",
+      muscles:"Polpaccio (unilaterale, alta intensità)",
+      steps:["Un piede sul bordo del gradino","Altra gamba sollevata","Scendi e sali con la gamba singola","Tieniti al muro per bilanciare"],
+      ytq:"single leg calf raise gradino tutorial" }
+  ],
+
+  wallsit: [
+    { name:"Wall sit (3×30\")", sets:3, reps:30, iso:true,
+      sets_label:"3 × 30 sec", rest:"90 sec tra le serie",
+      tip:"Schiena piatta al muro, ginocchia a 90°. Non appoggiarti con le mani sulle gambe.",
+      muscles:"Quadricipiti · glutei · resistenza",
+      steps:["Schiena al muro, piedi a 60cm dalla parete","Scendi fino a 90° sulle ginocchia","Cosce parallele al suolo","Respira regolarmente e tieni"],
+      ytq:"wall sit tutorial gambe" },
+    { name:"Wall sit (3×45\")", sets:3, reps:45, iso:true,
+      sets_label:"3 × 45 sec", rest:"90 sec tra le serie",
+      tip:"45 secondi. La testa vuole smettere prima dei muscoli. Conta i secondi ad alta voce.",
+      muscles:"Quadricipiti · resistenza mentale",
+      steps:["Stessa forma","90° sulle ginocchia","Respira profondo e regolare","Non cedere"],
+      ytq:"wall sit 45 secondi tutorial" },
+    { name:"Wall sit con calf raise alternato (3×30\")", sets:3, reps:30, iso:true,
+      sets_label:"3 × 30 rip", rest:"90 sec tra le serie",
+      tip:"In posizione wall sit, alza i talloni alternando. Due esercizi in uno.",
+      muscles:"Quadricipiti · polpacci",
+      steps:["Posizione wall sit a 90°","Solleva lentamente il tallone destro","Abbassa e solleva il sinistro","Mantieni la posizione wall sit per tutta la serie"],
+      ytq:"wall sit heel raise tutorial" }
+  ],
+
+  // GIORNO 3 — CORE ──────────────────────────────────────────
+
+  crunch: [
+    // LV 0 — nessun dato preciso, partiamo dal livello base+1 per le 2 settimane pregresse
+    { name:"Crunch base (3×15)", sets:3, reps:15, iso:false,
+      sets_label:"3 × 15 rip", rest:"60 sec tra le serie",
+      tip:"Non tirare il collo! Mani alle orecchie, gomiti aperti. Solleva solo le spalle.",
+      muscles:"Retto addominale superiore",
+      steps:["Sdraiato, ginocchia a 90°","Mani alle orecchie, gomiti aperti","Solleva solo le spalle espirando, guarda il soffitto","Scendi lento senza toccare del tutto"],
+      ytq:"crunch addominali forma corretta tutorial" },
+    { name:"Crunch con pausa 2 sec (3×15)", sets:3, reps:15, iso:false,
+      sets_label:"3 × 15 rip", rest:"60 sec tra le serie",
+      tip:"2 secondi in cima: massima contrazione addominale. Senti la differenza.",
+      muscles:"Retto addominale (alta intensità)",
+      steps:["Come il crunch normale","In cima tieni 2 secondi","Contrai gli addominali al massimo","Scendi lento"],
+      ytq:"crunch pausa 2 secondi tutorial" },
+    { name:"Crunch bicicletta (3×20 tot)", sets:3, reps:20, iso:false,
+      sets_label:"3 × 20 rip totali", rest:"60 sec tra le serie",
+      tip:"Gomito opposto al ginocchio. Lento e controllato. Non è una gara di velocità.",
+      muscles:"Retto addominale · obliqui",
+      steps:["Sdraiato, mani alle orecchie","Gambe a 90° in aria","Porta il gomito dx verso il ginocchio sx ruotando il busto","Alterna continuamente, lento"],
+      ytq:"crunch bicicletta tutorial obliqui" },
+    { name:"Sit-up completo (3×12)", sets:3, reps:12, iso:false,
+      sets_label:"3 × 12 rip", rest:"90 sec tra le serie",
+      tip:"Sali fino alla posizione seduta. Blocca i piedi sotto il divano.",
+      muscles:"Retto addominale completo · flessori anca",
+      steps:["Sdraiato, piedi bloccati sotto divano/sedia","Braccia incrociate sul petto","Sali fino alla posizione seduta","Scendi lento e controllato"],
+      ytq:"sit up completo forma corretta tutorial" }
+  ],
+
+  reversecrunch: [
+    { name:"Reverse crunch (3×12)", sets:3, reps:12, iso:false,
+      sets_label:"3 × 12 rip", rest:"60 sec tra le serie",
+      tip:"Non dondolare le gambe: usa il core per portarle. Arriccia il bacino.",
+      muscles:"Retto addominale inferiore",
+      steps:["Sdraiato, braccia lungo i fianchi","Gambe a 90° sollevate","Contrai il core e porta le ginocchia al petto arricciando il bacino","Scendi lento, non toccare il suolo"],
+      ytq:"reverse crunch addominali bassi tutorial" },
+    { name:"Reverse crunch con estensione (3×12)", sets:3, reps:12, iso:false,
+      sets_label:"3 × 12 rip", rest:"90 sec tra le serie",
+      tip:"Dopo le ginocchia al petto, estendi le gambe verso il soffitto. Più range = più lavoro.",
+      muscles:"Addominale inferiore · completo",
+      steps:["Porta le ginocchia al petto","Estendi le gambe verso il soffitto","Abbassa lento con gambe quasi tese","Ripeti"],
+      ytq:"reverse crunch estensione tutorial" },
+    { name:"Leg raise (gambe tese, 3×10)", sets:3, reps:10, iso:false,
+      sets_label:"3 × 10 rip", rest:"90 sec tra le serie",
+      tip:"Gambe tese: molto più difficile. Schiena bassa sempre a contatto con il suolo.",
+      muscles:"Addominale inferiore (alta intensità) · flessori anca",
+      steps:["Sdraiato, braccia lungo i fianchi","Gambe tese sollevate a 90°","Abbassa lento fino a 5-10cm dal suolo","Risali senza toccare il suolo"],
+      ytq:"leg raise gambe tese tutorial addominali" }
+  ],
+
+  mountainclimber: [
+    // LV 0 — già a 3×20 lento da 2 settimane
+    { name:"Mountain climbers lenti (3×30 tot)", sets:3, reps:30, iso:false,
+      sets_label:"3 × 30 rip totali", rest:"60 sec tra le serie",
+      tip:"Già a 20 da 2 settimane: alziamo a 30. Ritmo lento, forma perfetta.",
+      muscles:"Core · spalle · cardio leggero",
+      steps:["Posizione plank braccia tese, core contratto","No sedere alto","Porta il ginocchio dx al petto lentamente","Scambia: sinistra avanti, destra indietro"],
+      ytq:"mountain climbers lenti tutorial core" },
+    { name:"Mountain climbers ritmo medio (3×40 tot)", sets:3, reps:40, iso:false,
+      sets_label:"3 × 40 rip totali", rest:"60 sec tra le serie",
+      tip:"Aumenta il ritmo mantenendo il core contratto. Respira regolarmente.",
+      muscles:"Core · spalle · cardio medio",
+      steps:["Plank teso","Alterna le gambe a ritmo medio","Bacino basso, no rimbalzi","Respira regolarmente"],
+      ytq:"mountain climbers ritmo tutorial" },
+    { name:"Mountain climbers veloci HIIT (3×20\" all-out)", sets:3, reps:20, iso:true,
+      sets_label:"3 × 20 sec all-out", rest:"90 sec tra le serie",
+      tip:"20 secondi a tutta velocità. Cardio ad alta intensità. Mantieni la forma anche quando brucia.",
+      muscles:"Core · cardio HIIT · full body",
+      steps:["Plank teso perfetto","Alterna le gambe più veloce possibile","Core sempre contratto","20 secondi senza fermarsi"],
+      ytq:"mountain climbers HIIT veloci tutorial" }
+  ],
+
+  hollowbody: [
+    { name:"Barchetta (ginocchia piegate)", sets:3, reps:20, iso:true,
+      sets_label:"3 × 20 sec", rest:"60 sec tra le serie",
+      tip:"Schiena bassa completamente a terra. Se si solleva, piega di più le ginocchia.",
+      muscles:"Core completo · flessori anca · stabilizzatori",
+      steps:["Sdraiato, braccia lungo i fianchi","Solleva spalle e gambe piegate a 90°","Schiena bassa incollata al suolo — questo è il punto critico","Tieni la posizione respirando regolarmente"],
+      ytq:"hollow body ginocchia piegate tutorial core" },
+    { name:"Barchetta (ginocchia piegate, 3×30\")", sets:3, reps:30, iso:true,
+      sets_label:"3 × 30 sec", rest:"60 sec tra le serie",
+      tip:"10 secondi in più. Se la schiena bassa si stacca dal suolo, riduci il tempo.",
+      muscles:"Core completo · flessori anca",
+      steps:["Stessa forma del livello precedente","Concentrati sulla schiena bassa a terra","Respira — non trattenere il fiato","30 secondi: mentalmente dividi in blocchi da 10"],
+      ytq:"hollow body hold tutorial principianti" },
+    { name:"Hollow body (gambe tese, braccia ai fianchi)", sets:3, reps:20, iso:true,
+      sets_label:"3 × 20 sec", rest:"90 sec tra le serie",
+      tip:"Gambe tese aumenta enormemente la difficoltà. Più le abbassi, più è difficile.",
+      muscles:"Core completo · retto addominale · flessori anca",
+      steps:["Sdraiato, solleva spalle e gambe tese a 45°","Schiena bassa incollata al suolo — sempre","Se si stacca, alza le gambe più in alto","Braccia lungo i fianchi per ora"],
+      ytq:"hollow body gambe tese tutorial" },
+    { name:"Hollow body (braccia tese sopra la testa)", sets:3, reps:25, iso:true,
+      sets_label:"3 × 25 sec", rest:"90 sec tra le serie",
+      tip:"Braccia sopra la testa spostano il baricentro e rendono tutto molto più difficile.",
+      muscles:"Core completo (alta intensità)",
+      steps:["Posizione hollow body con gambe tese","Estendi le braccia sopra la testa vicino alle orecchie","Corpo a forma di banana concava","Schiena bassa sempre a terra"],
+      ytq:"hollow body arms overhead tutorial" },
+    { name:"Hollow body rocks", sets:3, reps:15, iso:false,
+      sets_label:"3 × 15 rip", rest:"90 sec tra le serie",
+      tip:"Dalla posizione hollow body, dondola avanti e indietro mantenendo la forma. Il test definitivo del core.",
+      muscles:"Core completo · coordinazione · stabilità",
+      steps:["Posizione hollow body completa: braccia tese sopra la testa, gambe tese","Dondola in avanti e indietro come una barca","Mantieni la forma durante tutto il movimento — non cedere","Se perdi la posizione, fermati e riparti"],
+      ytq:"hollow body rocks tutorial calisthenics" }
+  ],
+  
+  superman: [
+    { name:"Superman con pausa 2 sec (3×12)", sets:3, reps:12, iso:false,
+      sets_label:"3 × 12 rip", rest:"60 sec tra le serie",
+      tip:"Fondamentale per la schiena bassa. Schiaccia le scapole come a stringere una matita.",
+      muscles:"Erettori spinali · glutei · trapezio",
+      steps:["Pancia a terra, braccia tese davanti","Contrai glutei e schiena bassa","Solleva braccia e gambe insieme","Tieni 2 sec, schiaccia le scapole, abbassa lento"],
+      ytq:"superman esercizio schiena tutorial" },
+    { name:"Prone Y-T-W (3×8 per lettera)", sets:3, reps:8, iso:false,
+      sets_label:"3 × 8 rip/lettera", rest:"60 sec tra le serie",
+      tip:"Tre posizioni consecutive. Lento e controllato. Fondamentale per la postura.",
+      muscles:"Romboidi · trapezio · rotatori spalla",
+      steps:["Y: braccia diagonali a 45°, pollici su","T: braccia perpendicolari al corpo","W: gomiti piegati, mani vicine alle spalle","8 rip per ogni lettera, poi riposo"],
+      ytq:"YTW prone exercise postura schiena tutorial" },
+    { name:"Superman con rotazione Y→T (3×10)", sets:3, reps:10, iso:false,
+      sets_label:"3 × 10 rip", rest:"60 sec tra le serie",
+      tip:"Dalla posizione Superman alta, ruota le braccia da Y a T. Tutta la schiena alta lavora.",
+      muscles:"Schiena alta · trapezio · rotatori",
+      steps:["Posizione Superman in alto (non scendere)","Braccia a Y (diagonale in avanti)","Ruota a T (laterale) mantenendo la posizione alta","Torna a Y, poi abbassa"],
+      ytq:"superman Y to T rotation tutorial schiena" }
+  ],
+
+  sideplank: [
+    { name:"Plank laterale modificato (ginocchio a terra, 3×20\"/lato)", sets:3, reps:20, iso:true, sides:2,
+      sets_label:"3 × 20 sec/lato", rest:"60 sec tra le serie",
+      tip:"Ginocchio a terra facilita. Fianchi allineati, no rotazione del bacino.",
+      muscles:"Obliqui · core laterale",
+      steps:["Avambraccio a terra lateralmente","Ginocchio basso a terra (il più vicino)","Solleva i fianchi in linea","No rotazione: il bacino punta in avanti"],
+      ytq:"plank laterale modificato tutorial" },
+    { name:"Plank laterale completo (3×25\"/lato)", sets:3, reps:25, iso:true, sides:2,
+      sets_label:"3 × 25 sec/lato", rest:"90 sec tra le serie",
+      tip:"Piedi uniti, corpo rigido. Non abbassare i fianchi nel tempo.",
+      muscles:"Obliqui · core laterale · spalla",
+      steps:["Avambraccio a terra","Piedi uniti (o uno davanti all'altro per più stabilità)","Fianchi alti, corpo in linea retta","Respira regolarmente"],
+      ytq:"plank laterale completo tutorial" },
+    { name:"Plank laterale con alzata del fianco (3×12/lato)", sets:3, reps:12, iso:false,
+      sets_label:"3 × 12 rip/lato", rest:"90 sec tra le serie",
+      tip:"Dal plank laterale, abbassa e risolleva il fianco. Obliqui in fuoco.",
+      muscles:"Obliqui (dinamico) · core laterale",
+      steps:["Posizione plank laterale completo","Abbassa lentamente il fianco verso il suolo","Risolleva espirando fino alla posizione alta","Ripeti senza perdere l'allineamento"],
+      ytq:"side plank hip dip tutorial obliqui" },
+    { name:"Plank laterale con rotazione (3×10/lato)", sets:3, reps:10, iso:false,
+      sets_label:"3 × 10 rip/lato", rest:"90 sec tra le serie",
+      tip:"Braccio libero ruota sotto il corpo. Mobilità toracica + obliqui.",
+      muscles:"Obliqui · core · mobilità toracica",
+      steps:["Posizione plank laterale completo","Braccio libero teso verso il soffitto","Ruota portandolo sotto il corpo più in basso possibile","Torna su aprendoti e ripeti"],
+      ytq:"side plank rotation thread the needle tutorial" }
+  ],
+
+  // GIORNO 4 — PULL ──────────────────────────────────────────
+
+  invertedrow: [
+    { name:"Inverted row al tavolo (gambe piegate, 3×8)", sets:3, reps:8, iso:false,
+      sets_label:"3 × 8 rip", rest:"2 min tra le serie",
+      tip:"Usa un tavolo robusto! Gambe piegate = più facile. Tira le scapole insieme in cima.",
+      muscles:"Dorsali · bicipiti · romboidi",
+      steps:["Sdraiato sotto il tavolo, afferra il bordo con entrambe le mani","Ginocchia piegate, piedi a terra","Tira il petto verso il tavolo espirando","Tieni 1 sec in cima, scendi lento"],
+      ytq:"inverted row tavolo gambe piegate tutorial" },
+    { name:"Inverted row al tavolo (gambe tese, 3×8)", sets:3, reps:8, iso:false,
+      sets_label:"3 × 8 rip", rest:"2 min tra le serie",
+      tip:"Gambe tese = più peso. Corpo rigido come un'asse, no cedimento ai fianchi.",
+      muscles:"Dorsali · bicipiti · romboidi",
+      steps:["Gambe tese, talloni a terra","Corpo completamente rigido","Tira il petto verso il tavolo","Scendi lento"],
+      ytq:"inverted row gambe tese tutorial" },
+    { name:"Inverted row con pausa 2 sec (3×8)", sets:3, reps:8, iso:false,
+      sets_label:"3 × 8 rip", rest:"2 min tra le serie",
+      tip:"2 sec di pausa in cima: schiaccia le scapole come a strizzare qualcosa.",
+      muscles:"Dorsali · romboidi · trapezio (alta intensità)",
+      steps:["Gambe tese","Tira il petto verso il tavolo","Tieni 2 secondi in cima schiacciando le scapole","Scendi lento in 3 secondi"],
+      ytq:"inverted row pausa scapole tutorial" },
+    { name:"Inverted row con presa stretta (3×10)", sets:3, reps:10, iso:false,
+      sets_label:"3 × 10 rip", rest:"2 min tra le serie",
+      tip:"Mani vicine al centro: più bicipiti. Gomiti vicini al corpo nella risalita.",
+      muscles:"Bicipiti · dorsali (variante)",
+      steps:["Mani vicine al centro del bordo del tavolo","Gambe tese","Tira il petto verso le mani","Gomiti vicini al corpo"],
+      ytq:"inverted row presa stretta tutorial" }
+  ],
+
+  doorframerow: [
+    { name:"Doorframe row (45°, 3×10)", sets:3, reps:10, iso:false,
+      sets_label:"3 × 10 rip", rest:"2 min tra le serie",
+      tip:"Inclina il corpo a 45°. Tieni il bordo dello stipite con entrambe le mani.",
+      muscles:"Dorsali · bicipiti · core",
+      steps:["Affronta lo stipite, tienilo con entrambe le mani","Inclina il corpo indietro a 45°","Tira il petto verso lo stipite espirando","Scendi lento controllato"],
+      ytq:"doorframe row 45 gradi tutorial" },
+    { name:"Doorframe row (60°, 3×10)", sets:3, reps:10, iso:false,
+      sets_label:"3 × 10 rip", rest:"2 min tra le serie",
+      tip:"Inclinazione più pronunciata: quasi orizzontale. Molto più difficile.",
+      muscles:"Dorsali · bicipiti (aumentato)",
+      steps:["Inclina il corpo a 60° (quasi orizzontale)","Ginocchia leggermente piegate per bilanciare","Tira il petto verso lo stipite","Scendi lento"],
+      ytq:"doorframe row avanzato tutorial" },
+    { name:"Doorframe row con pausa 2 sec (3×10)", sets:3, reps:10, iso:false,
+      sets_label:"3 × 10 rip", rest:"2 min tra le serie",
+      tip:"2 secondi in cima: senti i dorsali contratti al massimo.",
+      muscles:"Dorsali · romboidi (alta intensità)",
+      steps:["Posizione 60°","Tira e tieni 2 secondi","Schiaccia le scapole","Scendi lento in 3 secondi"],
+      ytq:"doorframe row pausa dorsali tutorial" }
+  ],
+
+  supermanvol: [
+    { name:"Superman volume (4×15)", sets:4, reps:15, iso:false,
+      sets_label:"4 × 15 rip", rest:"90 sec tra le serie",
+      tip:"Sessione di volume per la schiena. Concentrati sulle scapole a ogni ripetizione.",
+      muscles:"Erettori spinali · trapezio · glutei",
+      steps:["Pancia a terra","Schiaccia le scapole nella fase alta","Tieni 2 secondi","Abbassa lento, ripeti"],
+      ytq:"superman volume schiena tutorial" },
+    { name:"Prone Y-T-W volume (4×10)", sets:4, reps:10, iso:false,
+      sets_label:"4 × 10 rip/lettera", rest:"90 sec tra le serie",
+      tip:"Più serie. La schiena alta e la postura migliorano visibilmente.",
+      muscles:"Tutta la schiena alta · postura",
+      steps:["Y poi T poi W consecutivamente","Lento per ogni lettera","4 serie totali","Senti ogni muscolo lavorare"],
+      ytq:"YTW back exercise volume tutorial" }
+  ],
+
+  towelcurl: [
+    { name:"Towel curl isometrico (3×10)", sets:3, reps:10, iso:false,
+      sets_label:"3 × 10 rip", rest:"60 sec tra le serie",
+      tip:"Asciugamano sotto il ginocchio. Crei la resistenza tu stesso spingendo il ginocchio giù.",
+      muscles:"Bicipiti · avambracci",
+      steps:["Seduto, asciugamano sotto il ginocchio","Tieni le estremità dell'asciugamano","Piega il gomito verso l'alto","Spingi il ginocchio verso il basso contemporaneamente"],
+      ytq:"bicipiti senza pesi asciugamano tutorial" },
+    { name:"Towel curl alternato (3×12)", sets:3, reps:12, iso:false,
+      sets_label:"3 × 12 rip", rest:"60 sec tra le serie",
+      tip:"Alterna i due bracci. Mantieni la tensione costante sull'asciugamano.",
+      muscles:"Bicipiti · avambracci",
+      steps:["Setup con asciugamano","Inizia col braccio dominante","Alterna dx e sx","Contrai il bicipite in cima"],
+      ytq:"isometric curl alternato tutorial" },
+    { name:"Chin-up negativo da sedia (3×5)", sets:3, reps:5, iso:false,
+      sets_label:"3 × 5 rip", rest:"2 min tra le serie",
+      tip:"Sali con la sedia, togli i piedi, scendi lentissimo in 5 secondi. Costruisce la forza per i chin-up.",
+      muscles:"Bicipiti · dorsali (eccentrico avanzato)",
+      steps:["Usa una sedia per arrivare in posizione alta (mento sopra la sbarra/stipite)","Togli i piedi dalla sedia","Scendi lentissimo in 5 secondi","Rimetti i piedi sulla sedia, ripeti"],
+      ytq:"chin up negativo tutorial principianti" }
+  ],
+
+  // GIORNO 5 — FULL BODY ─────────────────────────────────────
+
+  burpee: [
+    { name:"Burpee lento senza salto (3×8)", sets:3, reps:8, iso:false,
+      sets_label:"3 × 8 rip", rest:"90 sec tra le serie",
+      tip:"Un piede alla volta invece di saltare. Zero rumore. Stessa muscolatura del burpee classico.",
+      muscles:"Full body · cardio",
+      steps:["In piedi, piedi a larghezza spalle","Abbassati, mani a terra","Porta i piedi indietro uno alla volta in plank","Ritorna uno alla volta, raddrizzati"],
+      ytq:"burpee modificato senza salto tutorial" },
+    { name:"Burpee lento con flessione (3×8)", sets:3, reps:8, iso:false,
+      sets_label:"3 × 8 rip", rest:"2 min tra le serie",
+      tip:"Aggiungi una flessione in plank. Più lavoro per petto e tricipiti.",
+      muscles:"Full body · petto · cardio",
+      steps:["Abbassati in plank (un piede alla volta)","Fai una flessione completa","Risali un piede alla volta","Raddrizzati"],
+      ytq:"burpee con flessione tutorial" },
+    { name:"Burpee standard con salto (3×8)", sets:3, reps:8, iso:false,
+      sets_label:"3 × 8 rip", rest:"2 min tra le serie",
+      tip:"Su un tappetino se vuoi attutire il rumore. Atterraggio morbido sulle punte poi i talloni.",
+      muscles:"Full body · cardio · potenza",
+      steps:["Abbassati in plank (puoi anche saltare i piedi indietro ora)","Flessione opzionale","Risali","Salta in alto con le braccia alzate"],
+      ytq:"burpee completo tutorial italiano" },
+    { name:"Burpee con flessione e salto (3×10)", sets:3, reps:10, iso:false,
+      sets_label:"3 × 10 rip", rest:"2 min tra le serie",
+      tip:"La versione completa. Tra le sequenze più difficili del calisthenics. Mantieni la forma.",
+      muscles:"Full body (alta intensità)",
+      steps:["Abbassati in plank veloce","Flessione completa","Risali esplosivo","Salta in alto con le braccia"],
+      ytq:"burpee flessione salto completo tutorial" }
+  ],
+
+  fullsquat: [
+    { name:"Squat isometrico con pausa 3 sec (3×10)", sets:3, reps:10, iso:false,
+      sets_label:"3 × 10 rip", rest:"90 sec tra le serie",
+      tip:"Pausa in basso: zero rimbalzo. Più difficile di quanto sembri.",
+      muscles:"Gambe · glutei · resistenza",
+      steps:["Scendi in squat normale","Tieni 3 secondi in basso","No rimbalzo, no aiuto","Risali lento e controllato"],
+      ytq:"squat isometrico pausa tutorial" },
+    { name:"Squat bulgaro (3×8/gamba)", sets:3, reps:8, iso:false,
+      sets_label:"3 × 8 rip/gamba", rest:"2 min tra le serie",
+      tip:"Piede posteriore su sedia. Busto eretto, non inclinare in avanti.",
+      muscles:"Quadricipiti · glutei (unilaterale)",
+      steps:["Piede posteriore su sedia","Piede anteriore grande passo avanti","Scendi con ginocchio post. verso il suolo","Spingi su con gamba anteriore"],
+      ytq:"squat bulgaro full body tutorial" },
+    { name:"Squat + press sopra testa (3×12)", sets:3, reps:12, iso:false,
+      sets_label:"3 × 12 rip", rest:"90 sec tra le serie",
+      tip:"Coordina la spinta delle braccia con la salita dello squat. Full body in un movimento.",
+      muscles:"Gambe · spalle · coordinazione",
+      steps:["Squat con braccia al petto","Nella salita spingi le braccia sopra la testa","Stendi completamente in cima","Abbassa le braccia scendendo"],
+      ytq:"squat overhead press corpo libero tutorial" }
+  ],
+
+  inchworm: [
+    { name:"Inchworm (3×8)", sets:3, reps:8, iso:false,
+      sets_label:"3 × 8 rip", rest:"60 sec tra le serie",
+      tip:"Lento e controllato. Mobilità + forza contemporaneamente.",
+      muscles:"Spalle · core · flessibilità femorali",
+      steps:["In piedi, piega busto, mani a terra","Cammina con le mani in avanti","Arriva in posizione plank","Cammina con i piedi verso le mani, raddrizzati"],
+      ytq:"inchworm tutorial mobilità" },
+    { name:"Inchworm con flessione (3×8)", sets:3, reps:8, iso:false,
+      sets_label:"3 × 8 rip", rest:"90 sec tra le serie",
+      tip:"Aggiungi una flessione completa in plank prima di tornare su.",
+      muscles:"Spalle · petto · core · femorali",
+      steps:["Cammina in plank con le mani","Fai una flessione completa","Cammina con i piedi verso le mani","Raddrizzati"],
+      ytq:"inchworm push up tutorial" },
+    { name:"Inchworm + pike push-up (3×6)", sets:3, reps:6, iso:false,
+      sets_label:"3 × 6 rip", rest:"2 min tra le serie",
+      tip:"Flessione + pike push-up in plank. Sequenza completa che lavora tutto.",
+      muscles:"Petto · spalle · core · femorali",
+      steps:["Cammina in plank","Flessione normale","Alza il sedere a V (pike)","Pike push-up, poi torna su"],
+      ytq:"inchworm pike push up sequenza tutorial" }
+  ],
+
+  amrap: [
+    { name:"AMRAP 5 min — Livello 1", sets:1, reps:0, iso:false, amrap:true, amrapMins:5,
+      sets_label:"5 minuti continui", rest:"nessuno durante, 3 min dopo",
+      tip:"5 flessioni ginocchia → 10 squat → 15 sec plank. Ripeti quanti più giri possibile in 5 min. Segna il numero di giri!",
+      muscles:"Full body · resistenza",
+      steps:["5 flessioni sulle ginocchia","10 squat a corpo libero","15 secondi di plank","Ripeti senza fermarti per 5 minuti"],
+      ytq:"AMRAP circuito corpo libero principianti" },
+    { name:"AMRAP 6 min — Livello 2", sets:1, reps:0, iso:false, amrap:true, amrapMins:6,
+      sets_label:"6 minuti continui", rest:"nessuno durante, 3 min dopo",
+      tip:"6 flessioni normali → 10 squat con pausa → 20 sec plank. Un minuto in più e intensità maggiore.",
+      muscles:"Full body · resistenza cardiovascolare",
+      steps:["6 flessioni tradizionali","10 squat con pausa 3 sec","20 secondi di plank braccia tese","Ripeti per 6 minuti"],
+      ytq:"AMRAP livello 2 circuito tutorial" },
+    { name:"AMRAP 8 min — Livello 3", sets:1, reps:0, iso:false, amrap:true, amrapMins:8,
+      sets_label:"8 minuti continui", rest:"nessuno durante, 3 min dopo",
+      tip:"8 flessioni → 12 squat bulgari → 30 sec plank. Livello avanzato. Conta i giri e migliora ogni settimana.",
+      muscles:"Full body · resistenza alta intensità",
+      steps:["8 flessioni tradizionali","12 squat bulgari alternati (6/gamba)","30 secondi plank braccia tese","Ripeti per 8 minuti"],
+      ytq:"AMRAP avanzato 8 minuti circuito" }
+  ]
+};
+// ─── ESERCIZI SUGGERITI PER GIORNO ───────────────────────────
+const SUGGESTED = {
+  0: [ // LUNEDÌ — Push: complementari core e mobilità, no pull (domani gambe)
+    { name:"Push-up isometric hold", tag:"push", sets:"3 × 10 sec", setsN:3, repsN:10, iso:true,
+      tip:"Scendi a metà flessione e tieni 10 secondi. Costruisce forza nel punto debole.",
+      steps:["Posizione flessione normale","Scendi fino a gomiti a 90°","Tieni fermo 10 secondi","Risali e ripeti"] },
+    { name:"Plank tabata (20\"/10\")", tag:"core", sets:"8 round × 20 sec", setsN:8, repsN:20, iso:true,
+      tip:"20 sec di plank, 10 sec di riposo, 8 volte. 4 minuti totali di fuoco.",
+      steps:["Posizione plank teso","20 secondi al massimo","10 secondi di riposo","Ripeti 8 volte senza fermarti"] },
+    { name:"Superman lento (3×10)", tag:"core", sets:"3 × 10 rip", setsN:3, repsN:10, iso:false,
+      tip:"Complementare perfetto alla spinta — rinforza la catena posteriore.",
+      steps:["Pancia a terra, braccia avanti","Solleva tutto lentamente","Tieni 3 secondi in alto","Abbassa controllato"] },
+    { name:"Stretching spalle e petto", tag:"mob", sets:"3 × 30 sec", setsN:3, repsN:30, iso:true,
+      tip:"Mobilità spalle dopo la sessione push — previene rigidità e migliora range.",
+      steps:["Braccio teso contro il muro","Ruota lentamente il corpo in fuori","Senti lo stretch sul petto","Cambia lato"] },
+    { name:"Hollow body (ginocchia)", tag:"core", sets:"3 × 20 sec", setsN:3, repsN:20, iso:true,
+      tip:"Core completo che non sovraccaria spalle e petto già allenati.",
+      steps:["Sdraiato, braccia lungo i fianchi","Solleva spalle e gambe piegate","Schiena bassa a terra","Respira regolarmente"] }
+  ],
+  1: [ // MARTEDÌ — Gambe: complementari core e mobilità, no push/pull
+    { name:"Glute bridge isometric hold", tag:"core", sets:"3 × 20 sec", setsN:3, repsN:20, iso:true,
+      tip:"Tieni il bacino in alto contraendo i glutei al massimo. Attivazione profonda.",
+      steps:["Posizione glute bridge","Spingi in alto","Tieni 20 secondi contraendo forte","Scendi lento"] },
+    { name:"Reverse crunch (3×15)", tag:"core", sets:"3 × 15 rip", setsN:3, repsN:15, iso:false,
+      tip:"Core basso che non coinvolge le gambe già stanche.",
+      steps:["Sdraiato, gambe a 90°","Porta le ginocchia al petto con il core","Arriccia il bacino","Scendi lento"] },
+    { name:"Stretching gambe completo", tag:"mob", sets:"4 × 30 sec", setsN:4, repsN:30, iso:true,
+      tip:"Dopo una sessione gambe intensa è fondamentale. Riduce DOMS del giorno dopo.",
+      steps:["Quadricipiti: tallone al gluteo 30 sec","Femorali: gamba tesa a terra 30 sec","Hip flexor: affondo basso 30 sec","Polpacci al muro 30 sec"] },
+    { name:"Plank laterale (2×20 sec/lato)", tag:"core", sets:"2 × 20 sec/lato", setsN:2, repsN:20, iso:true,
+      tip:"Obliqui e core laterale — non coinvolge gambe o schiena.",
+      steps:["Avambraccio a terra lateralmente","Fianchi alti in linea","20 secondi per lato","Respira regolarmente"] },
+    { name:"Mountain climbers lenti (3×20)", tag:"core", sets:"3 × 20 rip", setsN:3, repsN:20, iso:false,
+      tip:"Cardio leggero e core senza caricare ulteriormente le gambe.",
+      steps:["Posizione plank braccia tese","Porta le ginocchia al petto alternando","Ritmo lento e controllato","Core sempre contratto"] }
+  ],
+  2: [ // MERCOLEDÌ — Core: complementari mobilità e leggera spinta, no gambe (domani schiena)
+    { name:"Push-up al muro (3×15)", tag:"push", sets:"3 × 15 rip", setsN:3, repsN:15, iso:false,
+      tip:"Spinta leggera che non stanca le spalle per la sessione di schiena di domani.",
+      steps:["In piedi di fronte al muro","Mani al muro a larghezza spalle","Scendi e spingi come una flessione","Mantieni il corpo rigido"] },
+    { name:"Stretching colonna completo", tag:"mob", sets:"5 × 30 sec", setsN:5, repsN:30, iso:true,
+      tip:"Dopo il core day la colonna ha bisogno di mobilità attiva.",
+      steps:["Cat-cow 10 rip","Cobra stretch 30 sec","Posa del bambino 30 sec","Torsione supina 30 sec per lato"] },
+    { name:"Dead bug (3×8 per lato)", tag:"core", sets:"3 × 8 rip/lato", setsN:3, repsN:8, iso:false,
+      tip:"Esercizio avanzato di stabilità del core — braccia e gambe opposte si allungano.",
+      steps:["Sdraiato, braccia verso il soffitto, gambe a 90°","Abbassa braccio dx e gamba sx contemporaneamente","Schiena bassa incollata al suolo","Torna su e alterna"] },
+    { name:"Plank 3D (3×30 sec)", tag:"core", sets:"3 × 30 sec", setsN:3, repsN:30, iso:true,
+      tip:"Plank normale ma fai piccoli cerchi con i gomiti. Attiva più fibre stabilizzatrici.",
+      steps:["Posizione plank su avambracci","Fai piccoli cerchi in senso orario con i gomiti","Poi in senso antiorario","Corpo rigido per tutta la durata"] },
+    { name:"Hollow body rocks (3×10)", tag:"core", sets:"3 × 10 rip", setsN:3, repsN:10, iso:false,
+      tip:"Se riesci già a tenere la hollow body, prova a dondolare. Test definitivo del core.",
+      steps:["Posizione hollow body completa","Dondola in avanti e indietro","Mantieni la forma senza cedere","Fermati se perdi la tensione"] }
+  ],
+  3: [ // GIOVEDÌ — Schiena: complementari core e mobilità, no push (domani full body)
+    { name:"Inverted row isometric hold", tag:"pull", sets:"3 × 10 sec", setsN:3, repsN:10, iso:true,
+      tip:"Tieni la posizione più alta che riesci. Costruisce forza nel punto debole della tirata.",
+      steps:["Posizione inverted row al tavolo","Tira fino al punto più alto possibile","Tieni 10 secondi stringendo le scapole","Scendi lento"] },
+    { name:"Scapole a terra (3×15)", tag:"pull", sets:"3 × 15 rip", setsN:3, repsN:15, iso:false,
+      tip:"Sdraiato, spingi le scapole verso il suolo. Attivazione isolata dei romboidi.",
+      steps:["Sdraiato a terra, braccia lungo i fianchi","Spingi le scapole verso il suolo","Tieni 2 secondi","Rilascia e ripeti"] },
+    { name:"Stretching schiena e dorsali", tag:"mob", sets:"4 × 30 sec", setsN:4, repsN:30, iso:true,
+      tip:"Dopo la sessione di schiena — mantiene la mobilità e riduce la rigidità.",
+      steps:["Posa del bambino 30 sec","Torsione seduta 30 sec per lato","Braccia incrociate al petto 30 sec","Cobra stretch 30 sec"] },
+    { name:"Face pull con asciugamano (3×12)", tag:"pull", sets:"3 × 12 rip", setsN:3, repsN:12, iso:false,
+      tip:"Tira l'asciugamano verso il viso tenendo i gomiti alti. Rotatori della spalla.",
+      steps:["Tieni un asciugamano teso con entrambe le mani","Portalo verso il viso tenendo i gomiti alti","Senti le scapole stringersi","Torna lento"] },
+    { name:"Plank su pugno (3×30 sec)", tag:"core", sets:"3 × 30 sec", setsN:3, repsN:30, iso:true,
+      tip:"Pugni a terra invece delle mani aperte — posizione più neutra per i polsi.",
+      steps:["Pugni a terra, braccia tese","Corpo rigido","Core e glutei contratti","Respira regolarmente"] }
+  ],
+  4: [ // VENERDÌ — Full body: complementari mobilità e core leggero, domani riposo
+    { name:"Push-up normali extra (3×5)", tag:"push", sets:"3 × 5 rip", setsN:3, repsN:5, iso:false,
+      tip:"Dopo il full body, 3 serie pulite di push-up normali. Qualità assoluta.",
+      steps:["Posizione plank rigida","Gomiti a 45°","Petto tocca il suolo","Spingi su esplosivo"] },
+    { name:"L-sit isometrico (3×5 sec)", tag:"core", sets:"3 × 5 sec", setsN:3, repsN:5, iso:true,
+      tip:"Seduto a terra, mani ai lati, spingi il suolo e prova a sollevarti. Core estremo.",
+      steps:["Seduto a terra, mani ai lati delle anche","Gambe tese davanti","Spingi forte le mani verso il suolo","Prova a sollevare il sedere anche di 1 cm"] },
+    { name:"Stretching full body (5 min)", tag:"mob", sets:"5 minuti", setsN:1, repsN:300, iso:true,
+      tip:"Giorno full body = stretching completo dopo. Il corpo lo merita.",
+      steps:["Quadricipiti 30 sec per gamba","Femorali 30 sec per gamba","Petto e spalle 30 sec","Schiena: posa del bambino 60 sec"] },
+    { name:"Tabata squat (8×20 sec)", tag:"core", sets:"8 round × 20 sec", setsN:8, repsN:20, iso:false,
+      tip:"20 sec di squat a ritmo medio, 10 sec riposo × 8. Cardio finale devastante.",
+      steps:["Squat normale a ritmo costante","20 secondi senza fermarsi","10 secondi di riposo","Ripeti 8 volte"] },
+    { name:"Hollow body + push-up combo (3×5+10 sec)", tag:"core", sets:"3 round", setsN:3, repsN:5, iso:false,
+      tip:"5 push-up normali poi immediatamente 10 sec di hollow body. Combo brutale.",
+      steps:["5 push-up normali","Immediatamente sdraiati in hollow body","10 secondi di tenuta","Ripeti 3 volte"] }
+  ]
+};
+
+let suggestOpen = false;
+let suggestSelected = null;
+
+function toggleSuggestPanel(di){
+  suggestOpen = !suggestOpen;
+  suggestSelected = null;
+  renderSuggestPanel(di);
+}
+
+function selectSuggest(di, idx){
+  suggestSelected = suggestSelected === idx ? null : idx;
+  renderSuggestPanel(di);
+}
+
+function addSuggestedExtra(di){
+  if(suggestSelected === null) return;
+  const dayType = DAYS[di].type;
+  const list = SUGGESTED[di] || [];
+  const ex = list[suggestSelected];
+  if(!ex) return;
+  const key='extras_'+todayStr()+'_d'+di;
+  if(!state[key]) state[key]=[];
+  // crea le serie vuote da registrare
+  const sets = Array(ex.setsN).fill(null);
+  state[key].push({
+    name: ex.name,
+    sets: sets.map(()=>ex.repsN),
+    iso: ex.iso,
+    suggested: true
+  });
+  saveState();
+  suggestOpen = false;
+  suggestSelected = null;
+  renderAll();
+}
+
+function renderSuggestPanel(di){
+  const el = document.getElementById('suggest-panel-'+di);
+  if(!el) return;
+  if(!suggestOpen){ el.innerHTML=''; return; }
+
+  const list = SUGGESTED[di] || [];
+  const tagLabels = {push:'SPINTA',pull:'TIRATA',core:'CORE',mob:'MOBILITÀ'};
+
+  let html = `<div class="suggested-list">`;
+  list.forEach((ex, idx)=>{
+    const isSelected = suggestSelected === idx;
+    html += `<div class="suggested-ex ${isSelected?'selected':''}" onclick="selectSuggest(${di},${idx})">
+      <div class="suggested-ex-header">
+        <div>
+          <div class="suggested-ex-name">${ex.name}</div>
+          <div class="suggested-ex-meta">${ex.sets}</div>
+        </div>
+        <span class="suggested-ex-tag tag-${ex.tag}">${tagLabels[ex.tag]||ex.tag}</span>
+      </div>
+      <div class="suggested-ex-detail">
+        <div style="font-size:12px;color:var(--accent2);padding:8px 10px;background:rgba(90,245,200,0.06);border-radius:var(--r-sm);margin-bottom:8px">${ex.tip}</div>
+        <ul class="suggested-ex-steps">${ex.steps.map((s,i)=>`<li><span class="step-n">${i+1}</span><span>${s}</span></li>`).join('')}</ul>
+        <button class="suggested-add-btn" onclick="event.stopPropagation();addSuggestedExtra(${di})">＋ Aggiungi al piano di oggi</button>
+      </div>
+    </div>`;
+  });
+  html += `</div>`;
+  el.innerHTML = html;
+}
+// ─── GIORNI ──────────────────────────────────────────────────
+const DAYS = [
+  { label:"LUN", name:"Giorno 1", title:"Petto · Spalle · Tricipiti", type:"push", color:"var(--push)",
+    warmup:[
+      {icon:"⏱", text:"5 minuti totali di riscaldamento", note:"Non saltarlo: a quest'ora il corpo è ancora rigido e le articolazioni fredde"},
+      {icon:"🔄", text:"Rotazioni delle spalle in avanti e indietro", note:"10 rotazioni per direzione, lento e ampio"},
+      {icon:"🤸", text:"Braccia aperte e chiuse davanti al petto (aperture orizzontali)", note:"15 ripetizioni, aumenta l'ampiezza gradualmente"},
+      {icon:"🚶", text:"Marcia sul posto alzando le ginocchia", note:"30 secondi, scalda la circolazione senza fare rumore"},
+      {icon:"💪", text:"5 flessioni sulle ginocchia molto lente", note:"Solo per attivare i muscoli, non per stancarti. Forma perfetta."}
+    ],
+    cooldown:[
+      {icon:"🧘", text:"Stretching petto: mani intrecciate dietro la schiena, apri il petto", note:"30 secondi, respira profondo"},
+      {icon:"💆", text:"Allungamento tricipiti: braccio sopra la testa, mano alla schiena", note:"20 sec per braccio"},
+      {icon:"🔄", text:"Rotazioni lente del collo in entrambe le direzioni", note:"5 rotazioni per lato, non forzare"},
+      {icon:"🤲", text:"Shake delle braccia per sciogliere la tensione", note:"10 secondi, lascia cadere le braccia lungo i fianchi"}
+    ],
+    restNote:"⏱ Riposo tra le serie: 90 sec per esercizi normali · 2 min per varianti difficili",
+    exercises:[{chain:'pushup'},{chain:'dips'},{chain:'wallpushup_shoulder'},{chain:'plank'}] },
+
+  { label:"MAR", name:"Giorno 2", title:"Gambe · Glutei", type:"legs", color:"var(--legs)",
+    warmup:[
+      {icon:"⏱", text:"5 minuti totali di riscaldamento", note:"Le gambe sono grandi e richiedono più attivazione"},
+      {icon:"🚶", text:"Marcia sul posto con ginocchia alte", note:"30 secondi, porta le ginocchia sopra il bacino"},
+      {icon:"🔄", text:"Rotazioni delle anche: mani sui fianchi, cerchi ampi", note:"10 cerchi per direzione"},
+      {icon:"🪑", text:"5 squat lentissimi (5 sec giù, 5 sec su)", note:"Solo per lubrificare le articolazioni, non per stancarti"},
+      {icon:"🦵", text:"5 affondi lenti per gamba", note:"Ginocchio posteriore fino al suolo, torna su piano"}
+    ],
+    cooldown:[
+      {icon:"🧘", text:"Stretching quadricipiti: in piedi, tallone al gluteo", note:"30 sec per gamba, tieniti al muro per bilanciare"},
+      {icon:"🦵", text:"Stretching femorali: seduto a terra, gamba tesa, raggiungi la punta", note:"30 sec per gamba"},
+      {icon:"🧎", text:"Stretching hip flexor: affondo basso, ginocchio a terra", note:"20 sec per lato"},
+      {icon:"🦶", text:"Allungamento polpacci al muro: piede a terra, tallone spingendo", note:"20 sec per gamba"}
+    ],
+    restNote:"⏱ Riposo tra le serie: 90 sec · 2 min per esercizi unilaterali",
+    exercises:[{chain:'squat'},{chain:'lunge'},{chain:'glutebridge'},{chain:'calfrise'},{chain:'wallsit'}] },
+
+  { label:"MER", name:"Giorno 3", title:"Core · Addominali", type:"core", color:"var(--core)",
+    warmup:[
+      {icon:"⏱", text:"5 minuti totali di riscaldamento", note:"Il core è sempre attivo: scalda bene per evitare stiramenti lombari"},
+      {icon:"🚶", text:"Marcia sul posto 30 secondi", note:"Porta le ginocchia in alto, muovi le braccia"},
+      {icon:"🔄", text:"Rotazioni del busto: mani dietro la testa, gomiti aperti", note:"10 rotazioni per lato, lente e ampie"},
+      {icon:"🐱", text:"Cat-cow (gatto/mucca): a 4 zampe, arrotola e inarca la schiena", note:"10 ripetizioni, una delle migliori mobilizzazioni per la colonna"},
+      {icon:"↔️", text:"Estensioni laterali in piedi: mano sopra la testa, piega il busto", note:"10 per lato, senti l'allungamento del fianco"}
+    ],
+    cooldown:[
+      {icon:"🧘", text:"Posa del bambino (child's pose): ginocchia al petto, braccia avanti", note:"30 secondi, respira profondo portando il ventre verso le cosce"},
+      {icon:"🐍", text:"Cobra stretch: sdraiato, mani sotto le spalle, spingi su aprendo il petto", note:"20 secondi, non iperestendere il collo"},
+      {icon:"↔️", text:"Stretching laterale in piedi: braccio sopra la testa", note:"20 sec per lato"},
+      {icon:"🤸", text:"Torsione supina: sdraiato, ginocchia piegate, cadono da un lato", note:"20 sec per lato"}
+    ],
+    restNote:"⏱ Riposo tra le serie: 60 sec · 90 sec per varianti avanzate",
+    exercises:[{chain:'crunch'},{chain:'reversecrunch'},{chain:'mountainclimber'},{chain:'hollowbody'},{chain:'superman'},{chain:'sideplank'}] },
+
+  { label:"GIO", name:"Giorno 4", title:"Schiena · Bicipiti", type:"pull", color:"var(--pull)",
+    warmup:[
+      {icon:"⏱", text:"5 minuti totali di riscaldamento", note:"La schiena è la zona più delicata: non saltare mai questo step"},
+      {icon:"🔄", text:"Rotazioni delle spalle indietro", note:"15 rotazioni ampie e lente"},
+      {icon:"🤸", text:"Aperture del torace: braccia aperte a croce, porta i gomiti indietro", note:"15 ripetizioni, apri il petto"},
+      {icon:"🚣", text:"Air row: simula il gesto del vogatore (10 rip lente)", note:"Immagina di tirare dei remi verso i fianchi"},
+      {icon:"↔️", text:"Inclinazioni laterali del busto", note:"10 per lato, sciogli la catena posteriore"}
+    ],
+    cooldown:[
+      {icon:"💪", text:"Stretching bicipiti: braccio teso contro il muro, ruota il corpo", note:"20 sec per braccio"},
+      {icon:"🧘", text:"Posa del bambino laterale: a 4 zampe, cammina con le mani verso destra", note:"20 sec per lato, allunga i dorsali"},
+      {icon:"🔄", text:"Rotazioni spalle in avanti e indietro", note:"10 per direzione"},
+      {icon:"🤲", text:"Intreccia le dita, spingi i palmi in avanti con le braccia tese", note:"20 secondi, allunga tutta la schiena"}
+    ],
+    restNote:"⏱ Riposo tra le serie: 2 min (gli esercizi di schiena richiedono più recupero)",
+    exercises:[{chain:'invertedrow'},{chain:'doorframerow'},{chain:'supermanvol'},{chain:'towelcurl'}] },
+
+  { label:"VEN", name:"Giorno 5", title:"Full Body · Cardio", type:"full", color:"var(--full)",
+    warmup:[
+      {icon:"⏱", text:"5 minuti totali di riscaldamento", note:"Oggi lavori tutto il corpo: scalda ogni distretto"},
+      {icon:"🚶", text:"Marcia sul posto con ginocchia alte, 30 sec", note:"Cominciamo piano"},
+      {icon:"🏃", text:"High knees camminati (non saltati): alza le ginocchia sopra il bacino", note:"20 ripetizioni, silenzioso e efficace"},
+      {icon:"🪑", text:"10 squat lenti di attivazione", note:"3 sec giù, 3 sec su"},
+      {icon:"💪", text:"5 flessioni sulle ginocchia di attivazione", note:"Forma perfetta, non per stancarti"}
+    ],
+    cooldown:[
+      {icon:"🧘", text:"Stretching completo 7 minuti", note:"Hai lavorato tutto il corpo: prenditi tutto il tempo"},
+      {icon:"🦵", text:"Quadricipiti: tallone al gluteo", note:"30 sec per gamba"},
+      {icon:"🦵", text:"Femorali: seduto, gamba tesa", note:"30 sec per gamba"},
+      {icon:"💪", text:"Petto: mani intrecciate dietro la schiena", note:"30 secondi"},
+      {icon:"🤸", text:"Dorsali: braccia tese avanti, arrotola la schiena", note:"20 secondi"},
+      {icon:"🌬️", text:"5 respiri profondi: inspira 4 sec, trattieni 2, espira 6", note:"Attiva il sistema nervoso parasimpatico. Sei fatto."}
+    ],
+    restNote:"⏱ Riposo: 90 sec tra le serie · Nessun riposo durante l'AMRAP finale",
+    exercises:[{chain:'burpee'},{chain:'fullsquat'},{chain:'inchworm'},{chain:'amrap'}] },
+
+  { label:"SAB", name:"Riposo attivo", type:"rest",
+    restActivities:["🚶 Camminata 20–30 min (passi, non corsa)","🧘 Yoga leggero o stretching globale 20 min","🚴 Bicicletta rilassata senza sforzo","🌊 Nuoto molto leggero","😴 Sonno extra se ne hai bisogno"],
+    restTip:"Il riposo non è pigrizia: è quando i muscoli si riparano e crescono. Non saltarlo." },
+
+  { label:"DOM", name:"Riposo totale", type:"rest-full",
+    restTip:"Nessun esercizio oggi. Mangia bene, dormi bene, idratati. Domani si ricomincia." }
+];
+
+// ─── STATE & STORAGE ─────────────────────────────────────────
+const CONSEC_NEEDED = 3;
+let state = {};
+let currentDay = 0;
+let modalCtx = null;
+let currentRep = 10;
+
+function loadState(){ try{ state=JSON.parse(localStorage.getItem('caliAM_v3')||'{}'); }catch(e){ state={}; } }
+function saveState(){ localStorage.setItem('caliAM_v3',JSON.stringify(state)); }
+
+function getLevel(chain){ return state['lv_'+chain]||0; }
+function setLevel(chain,lv){ state['lv_'+chain]=lv; saveState(); }
+function getConsec(chain){ return state['con_'+chain]||0; }
+function setConsec(chain,n){ state['con_'+chain]=n; saveState(); }
+
+function getExDef(chain){
+  const cd=CHAINS[chain];
+  if(!cd) return null;
+  return cd[Math.min(getLevel(chain),cd.length-1)];
+}
+
+function todayStr(){ return new Date().toISOString().slice(0,10); }
+function setKey(di,ci,si){ return todayStr()+'_d'+di+'_c'+ci+'_s'+si; }
+
+function getTodayIdx(){
+  const map=[6,0,1,2,3,4,5];
+  return map[new Date().getDay()];
+}
+
+// ─── PROGRESSION ─────────────────────────────────────────────
+function markChainConsec(chain, dayIdx, chainIdx){
+  const cd=CHAINS[chain];
+  if(!cd) return false;
+  const lv=getLevel(chain);
+  if(lv>=cd.length-1) return false;
+  const ex=getExDef(chain);
+  const nSets=ex.sets;
+  const allDone=Array.from({length:nSets},(_,s)=>state[setKey(dayIdx,chainIdx,s)]).every(Boolean);
+  if(!allDone) return false;
+  const newCon=getConsec(chain)+1;
+  setConsec(chain,newCon);
+  if(newCon>=CONSEC_NEEDED){
+    // salva il livello da applicare domani, non subito
+    state['pending_lv_'+chain]={lv:lv+1, date:todayStr()};
+    saveState();
+    return true; // notifica il toast ma non cambia il livello ora
+  }
+  return false;
+}
+function applyPendingLevels(){
+  const today=todayStr();
+  Object.keys(state).forEach(k=>{
+    if(k.startsWith('pending_lv_')){
+      const chain=k.replace('pending_lv_','');
+      const pending=state[k];
+      if(pending && pending.date !== today){
+        setLevel(chain, pending.lv);
+        setConsec(chain, 0);
+        delete state[k];
+        saveState();
+      }
+    }
+  });
+}
+  
+// ─── RENDER TABS ─────────────────────────────────────────────
+function renderTabs(){
+  const todayIdx=getTodayIdx();
+  const tabs=document.getElementById('day-tabs');
+  tabs.innerHTML='';
+  DAYS.forEach((d,i)=>{
+    const btn=document.createElement('div');
+    btn.className='day-tab'+(i===currentDay?' active':'')+(i===todayIdx&&i!==currentDay?' today':'');
+    const dk='done_'+todayStr()+'_'+i;
+    if(state[dk]&&i!==currentDay) btn.classList.add('done-tab');
+    btn.textContent=d.label;
+    btn.onclick=()=>{ currentDay=i; renderAll(); };
+    tabs.appendChild(btn);
+  });
+}
+
+// ─── RENDER DAY ──────────────────────────────────────────────
+function lvClass(lv){ return 'lv'+((lv%6)+1); }
+function lvLabel(chain){
+  const cd=CHAINS[chain]; const lv=getLevel(chain);
+  if(lv===0) return 'BASE';
+  if(lv>=cd.length-1) return '🏆 MAX';
+  return 'LV '+(lv+1);
+}
+
+function renderWarmup(items){
+  return items.map(it=>`<div class="phase-row">
+    <span class="phase-icon">${it.icon}</span>
+    <div><div class="phase-text">${it.text}</div>${it.note?`<div class="phase-note">${it.note}</div>`:''}</div>
+  </div>`).join('');
+}
+
+function renderDay(){
+  const area=document.getElementById('scroll-area');
+  const day=DAYS[currentDay];
+
+  if(day.type==='rest'||day.type==='rest-full'){
+    area.innerHTML=`<div class="rest-view">
+      <div class="rest-emoji">${day.type==='rest-full'?'🛌':'🌿'}</div>
+      <div class="rest-title">${day.name}</div>
+      <div class="rest-desc">${day.restTip}</div>
+      ${day.restActivities?`<div class="rest-activities">${day.restActivities.map(a=>`<div class="rest-act">${a}</div>`).join('')}</div>`:''}
+    </div>`;
+    return;
+  }
+
+  const total=day.exercises.reduce((a,ex)=>a+(getExDef(ex.chain)||{sets:0}).sets,0);
+  let done=0;
+  day.exercises.forEach((ex,ci)=>{
+    const n=(getExDef(ex.chain)||{sets:0}).sets;
+    for(let s=0;s<n;s++){ if(state[setKey(currentDay,ci,s)]) done++; }
+  });
+  const pct=total?Math.round(done/total*100):0;
+  const typeLabel={push:'SPINTA',pull:'TIRATA',legs:'GAMBE',core:'CORE',full:'FULL BODY'}[day.type]||'';
+
+  let html=`<div class="day-header">
+    <div class="day-name">${day.name}</div>
+    <div class="day-meta">
+      <span class="focus-badge" style="background:${day.color}22;color:${day.color}">${typeLabel}</span>
+      <span style="font-size:11px;color:var(--muted)">${done}/${total} serie · ${pct}%</span>
+    </div>
+    <div class="day-progress"><div class="day-progress-fill" style="width:${pct}%"></div></div>
+  </div>
+  <div class="phase-card">
+    <div class="phase-label">🔥 RISCALDAMENTO — ${day.warmup[0].text}</div>
+    ${renderWarmup(day.warmup.slice(1))}
+  </div>
+  <div class="rest-chip">⏱ ${day.restNote.replace('⏱ ','')}</div>`;
+
+  day.exercises.forEach((exRef,ci)=>{
+    const chain=exRef.chain;
+    const ex=getExDef(chain);
+    if(!ex) return;
+    const cd=CHAINS[chain];
+    const lv=getLevel(chain);
+    const consec=getConsec(chain);
+    const nSets=ex.sets;
+    const allDone=Array.from({length:nSets},(_,s)=>state[setKey(currentDay,ci,s)]).every(Boolean);
+    const isMax=lv>=cd.length-1;
+    const nextEx=!isMax?cd[lv+1]:null;
+
+    const progSegs=cd.map((_,i)=>{
+      const cls=i<lv?'seg-done':i===lv?'seg-current':'seg-future';
+      return `<div class="prog-seg ${cls}"></div>`;
+    }).join('');
+
+    const dots=Array.from({length:CONSEC_NEEDED},(_,i)=>
+      `<div class="cdot${i<consec?' filled':''}"></div>`).join('');
+
+    let setsHtml='';
+    for(let s=0;s<nSets;s++){
+      const k=setKey(currentDay,ci,s);
+      const val=state[k];
+      const lbl=val!=null?(ex.iso?val+'s':val+'×'):(ex.iso?'sec':'rip');
+      setsHtml+=`<div class="set-btn ${val!=null?'set-done':''}" onclick="event.stopPropagation();openModal(${currentDay},${ci},${s})">
+        <span class="set-lbl">S${s+1}</span><span>${lbl}</span></div>`;
+    }
+
+    html+=`<div class="ex-card ${allDone?'done-card':''}" id="exc-${ci}">
+      <div class="ex-header" onclick="toggleEx(${ci})">
+        <div class="ex-num">${allDone?'✓':(ci+1)}</div>
+        <div class="ex-main">
+          <div class="ex-name">${ex.name}</div>
+          <div class="ex-sets-line">${ex.sets_label} · ${ex.rest}</div>
+          <div class="ex-level-row">
+            <span class="lv-badge ${lvClass(lv)}">${lvLabel(chain)}</span>
+            <div class="consec-dots" title="${consec}/${CONSEC_NEEDED} completamenti">${dots}</div>
+            <span style="font-size:9px;color:var(--muted)">${consec}/${CONSEC_NEEDED}</span>
+          </div>
+        </div>
+        <div class="ex-chevron">▾</div>
+      </div>
+      <div class="ex-detail" id="exd-${ci}">
+        <div class="ex-detail-inner">
+          <div class="prog-bar-wrap">
+            <div class="prog-bar-label"><span>PROGRESSIONE</span><span>${lv+1} / ${cd.length}</span></div>
+            <div class="prog-track">${progSegs}</div>
+          </div>
+          <span class="muscles-tag">${ex.muscles}</span><br>
+          <a class="video-btn" href="https://www.youtube.com/results?search_query=${encodeURIComponent(ex.ytq)}" target="_blank">
+            <div class="play-icon"><svg viewBox="0 0 10 12"><polygon points="0,0 10,6 0,12"/></svg></div>
+            Guarda il video su YouTube
+          </a>
+          <div class="ex-tip">${ex.tip}</div>
+          <ul class="ex-steps">${ex.steps.map((s,i)=>`<li><span class="step-n">${i+1}</span><span>${s}</span></li>`).join('')}</ul>
+          ${nextEx?`<div class="next-box">
+            <div class="next-label">PROSSIMA VARIANTE</div>
+            <div class="next-name">→ ${nextEx.name}</div>
+            <div class="next-sub">Mancano ${CONSEC_NEEDED-consec} allenamento${CONSEC_NEEDED-consec!==1?'i':''} consecutivo${CONSEC_NEEDED-consec!==1?'i':''} · ${nextEx.sets_label}</div>
+          </div>`:''}
+          ${isMax?`<div class="next-box"><div class="next-label">🏆 LIVELLO MASSIMO</div><div class="next-name">Hai raggiunto la vetta di questa catena!</div></div>`:''}
+        </div>
+       <div class="log-section">
+          <div class="log-label">REGISTRA LE SERIE</div>
+          <div class="log-sets">${setsHtml}</div>
+          ${ex.iso?`<button class="iso-start-btn" onclick="event.stopPropagation();startIsoTimer(${currentDay},${ci})">▶ Avvia timer esecuzione</button>`:''}
+          ${ex.amrap?`<button class="iso-start-btn" onclick="event.stopPropagation();startAmrapTimer(${currentDay},${ci})" style="background:rgba(245,90,140,0.1);border-color:rgba(245,90,140,0.3);color:var(--push)">▶ Avvia AMRAP ${ex.amrapMins} min</button>`:''}
+        </div>
+        <div id="timer-${ci}"></div>
+      </div>
+    </div>`;
+  });
+
+ html+=`<div class="phase-card" style="margin-top:10px">
+    <div class="phase-label">❄️ DEFATICAMENTO</div>
+    ${renderWarmup(day.cooldown)}
+  </div>
+  <div style="margin-top:10px">
+    ${renderExtras(currentDay)}
+    <button class="suggest-toggle-btn" onclick="toggleSuggestPanel(${currentDay})">
+      💡 Scegli esercizio suggerito
+    </button>
+    <div id="suggest-panel-${currentDay}"></div>
+   <button onclick="openExtraModal(${currentDay})" style="width:100%;padding:13px;background:none;border:1px dashed var(--border);border-radius:var(--r);color:var(--muted);font-family:var(--fm);font-size:13px;cursor:pointer;margin-top:8px">＋ Aggiungi esercizio libero</button>
+  </div>
+  `;
+
+  area.innerHTML=html;
+  if(pct===100){
+    const dk='done_'+todayStr()+'_'+currentDay;
+    if(!state[dk]){ state[dk]=new Date().toISOString(); saveState(); }
+  }
+}
+
+// ─── TOGGLE EXPAND ───────────────────────────────────────────
+function toggleEx(ci){
+  const card=document.getElementById('exc-'+ci);
+  const det=document.getElementById('exd-'+ci);
+  const open=card.classList.toggle('open');
+  det.style.maxHeight=open?'800px':'0';
+}
+
+// ─── MODAL ───────────────────────────────────────────────────
+function openModal(di,ci,si){
+  const chain=DAYS[di].exercises[ci].chain;
+  const ex=getExDef(chain);
+  modalCtx={di,ci,si,chain};
+  const existing=state[setKey(di,ci,si)];
+  currentRep=existing||(ex.reps||10);
+  document.getElementById('modal-title').textContent=ex.name+' — Serie '+(si+1);
+  document.getElementById('modal-sub').textContent=ex.iso?'Quanti secondi hai tenuto?':'Quante ripetizioni hai fatto?';
+  document.getElementById('rep-num').textContent=currentRep;
+  document.getElementById('modal').classList.add('open');
+}
+function closeModal(){ document.getElementById('modal').classList.remove('open'); modalCtx=null; }
+function changeRep(d){ currentRep=Math.max(1,currentRep+d); document.getElementById('rep-num').textContent=currentRep; }
+function confirmRep(){
+  if(!modalCtx) return;
+  const {di,ci,si,chain}=modalCtx;
+ state[setKey(di,ci,si)]=currentRep;
+  // salva il nome esercizio al momento dell'allenamento
+  const exNameKey=todayStr()+'_d'+di+'_c'+ci+'_name';
+  if(!state[exNameKey]) state[exNameKey]=getExDef(chain).name;
+   const exIsoKey=todayStr()+'_d'+di+'_c'+ci+'_iso';
+  if(!state[exIsoKey]) state[exIsoKey]=getExDef(chain).iso;
+  saveState();
+  closeModal();
+  const leveled=markChainConsec(chain,di,ci);
+  if(leveled){
+    const newEx=getExDef(chain);
+    showToast('🆙 Livello salito! → '+newEx.name);
+  }
+  const restSecs = getRestSeconds(chain);
+  const cardId = ci;
+  renderAll();
+  setTimeout(()=>{
+    const card=document.getElementById('exc-'+ci);
+    const det=document.getElementById('exd-'+ci);
+    if(card&&det){ card.classList.add('open'); det.style.maxHeight='800px'; }
+    startTimer('rest', restSecs, cardId);
+  },60);
+}
+document.getElementById('modal').addEventListener('click',e=>{if(e.target===document.getElementById('modal'))closeModal();});
+
+// ─── TOAST ───────────────────────────────────────────────────
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg;
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),3500);
+}
+
+// ─── STREAK ──────────────────────────────────────────────────
+function renderStreak(){
+  let streak=0;
+  const today=new Date();
+  for(let i=0;i<60;i++){
+    const d=new Date(today);d.setDate(today.getDate()-i);
+    const ds=d.toISOString().slice(0,10);
+    const any=DAYS.slice(0,5).some((_,di)=>state['done_'+ds+'_'+di]);
+    if(any) streak++;
+    else if(i>0) break;
+  }
+  document.getElementById('streak-count').textContent=streak+(streak===1?' giorno':' giorni');
+}
+
+// ─── HISTORY ─────────────────────────────────────────────────
+let calYear = new Date().getFullYear();
+let calMonth = new Date().getMonth();
+let calSelected = null;
+
+function showHistory(){
+  document.getElementById('main-view').classList.add('hidden');
+  document.getElementById('history-view').classList.add('visible');
+  document.getElementById('evolution-view').classList.remove('visible');
+  document.getElementById('nav-today').classList.remove('active');
+  document.getElementById('nav-hist').classList.add('active');
+  document.getElementById('nav-evo').classList.remove('active');
+  renderCalendar();
+}
+function showMain(){
+  document.getElementById('main-view').classList.remove('hidden');
+  document.getElementById('history-view').classList.remove('visible');
+  document.getElementById('evolution-view').classList.remove('visible');
+  document.getElementById('nav-today').classList.add('active');
+  document.getElementById('nav-hist').classList.remove('active');
+  document.getElementById('nav-evo').classList.remove('active');
+  calSelected = null;
+}
+
+function renderCalendar(){
+  renderCalHeader();
+  renderCalGrid();
+  if(calSelected) renderCalDetail(calSelected);
+  else document.getElementById('cal-detail').innerHTML='';
+}
+
+function renderCalHeader(){
+  const months=['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
+  document.getElementById('cal-header').innerHTML=`
+    <div class="cal-header">
+      <button class="cal-nav" onclick="calPrev()">‹</button>
+      <div class="cal-month">${months[calMonth]} ${calYear}</div>
+      <button class="cal-nav" onclick="calNext()">›</button>
+    </div>`;
+}
+
+function calPrev(){ calMonth--; if(calMonth<0){calMonth=11;calYear--;} calSelected=null; renderCalendar(); }
+function calNext(){ calMonth++; if(calMonth>11){calMonth=0;calYear++;} calSelected=null; renderCalendar(); }
+
+function getDateStr(y,m,d){ return `${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`; }
+
+function getDayData(ds){
+  // trova quali giorni di allenamento sono stati fatti in quella data
+  const trained=[];
+  DAYS.slice(0,5).forEach((_,di)=>{
+    if(state['done_'+ds+'_'+di]) trained.push(di);
+  });
+  return trained;
+}
+
+function getDayColor(di){
+  const colors={0:'var(--push)',1:'var(--legs)',2:'var(--core)',3:'var(--pull)',4:'var(--full)'};
+  return colors[di]||'var(--accent)';
+}
+
+function renderCalGrid(){
+  const today=new Date();
+  const firstDay=new Date(calYear,calMonth,1).getDay();
+  const daysInMonth=new Date(calYear,calMonth+1,0).getDate();
+  // adjust: settimana inizia da lunedì
+  const startOffset=(firstDay+6)%7;
+  const dows=['L','M','M','G','V','S','D'];
+
+  let html=`<div class="cal-grid-wrap">
+    <div class="cal-dow">${dows.map(d=>`<div class="cal-dow-cell">${d}</div>`).join('')}</div>
+    <div class="cal-days">`;
+
+  // celle vuote prima
+  for(let i=0;i<startOffset;i++) html+=`<div class="cal-day empty"></div>`;
+
+  for(let d=1;d<=daysInMonth;d++){
+    const ds=getDateStr(calYear,calMonth,d);
+    const trained=getDayData(ds);
+    const isToday=today.getFullYear()===calYear&&today.getMonth()===calMonth&&today.getDate()===d;
+    const isSelected=calSelected===ds;
+    const hasData=trained.length>0;
+    const hasExtra=Object.keys(state).some(k=>k.startsWith('extras_'+ds+'_'));
+
+    // dots per tipo allenamento
+    const dots=trained.map(di=>`<div class="cal-dot" style="background:${getDayColor(di)}"></div>`).join('');
+    const extraDot=hasExtra&&trained.length===0?`<div class="cal-dot" style="background:var(--accent);opacity:0.5"></div>`:'';
+
+    html+=`<div class="cal-day ${hasData||hasExtra?'has-data':''} ${isToday?'today':''} ${isSelected?'selected':''}"
+      onclick="selectDay('${ds}')">
+      <div class="cal-day-num">${d}</div>
+      <div style="display:flex;gap:2px;flex-wrap:wrap;justify-content:center;max-width:100%">${dots}${extraDot}</div>
+    </div>`;
+  }
+
+  html+=`</div></div>`;
+  document.getElementById('cal-grid').innerHTML=html;
+}
+
+function selectDay(ds){
+  calSelected=calSelected===ds?null:ds;
+  renderCalGrid();
+  renderCalDetail(ds);
+}
+
+function renderCalDetail(ds){
+  const el=document.getElementById('cal-detail');
+  if(!calSelected){ el.innerHTML=''; return; }
+
+  const trained=getDayData(ds);
+  const dateObj=new Date(ds+'T12:00:00');
+  const df=dateObj.toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+
+  let html=`<div class="cal-detail-wrap"><div class="cal-detail-date">📅 ${df}</div>`;
+
+  if(trained.length===0){
+    // controlla solo extra
+    const extraKey='extras_'+ds+'_';
+    const hasExtra=Object.keys(state).some(k=>k.startsWith(extraKey));
+    if(!hasExtra){
+      html+=`<div class="cal-empty-day">Nessun allenamento registrato</div>`;
+    }
+  }
+
+  trained.forEach(di=>{
+    const day=DAYS[di];
+    if(!day||!day.exercises) return;
+    const typeLabel={push:'SPINTA 💪',pull:'TIRATA 🏋️',legs:'GAMBE 🦵',core:'CORE 🧘',full:'FULL BODY ⚡'}[day.type]||'';
+    html+=`<div style="font-size:10px;color:${getDayColor(di)};font-family:var(--fh);font-weight:700;letter-spacing:1px;margin:8px 0 6px">${day.name} — ${typeLabel}</div>`;
+
+    day.exercises.forEach((exRef,ci)=>{
+      const ex=getExDef(exRef.chain);
+      if(!ex) return;
+      const savedName=state[ds+'_d'+di+'_c'+ci+'_name']||ex.name;
+      const savedIso=state[ds+'_d'+di+'_c'+ci+'_iso']!==undefined?state[ds+'_d'+di+'_c'+ci+'_iso']:ex.iso;
+      const sets=[];
+      for(let s=0;s<ex.sets+3;s++){
+        const v=state[ds+'_d'+di+'_c'+ci+'_s'+s];
+        if(v!=null) sets.push(v);
+      }
+      if(!sets.length) return;
+      html+=`<div class="cal-detail-ex">
+        <div class="cal-detail-name">${savedName}</div>
+        <div class="cal-detail-sets">${sets.map((v,i)=>'S'+(i+1)+': '+v+(savedIso?'s':'×')).join(' · ')}</div>
+      </div>`;
+    });
+
+    // extra di quel giorno
+    const extras=state['extras_'+ds+'_d'+di]||[];
+    extras.forEach(ex=>{
+      html+=`<div class="cal-detail-ex" style="border-color:rgba(200,245,90,0.2)">
+        <div class="cal-detail-name" style="color:var(--accent)">⭐ ${ex.name}</div>
+        <div class="cal-detail-sets">${ex.sets.map((v,s)=>'S'+(s+1)+': '+v+(ex.iso?'s':'×')).join(' · ')}</div>
+      </div>`;
+    });
+  });
+
+  // extra senza allenamento ufficiale (es. giorno di riposo con extra)
+  if(trained.length===0){
+    DAYS.slice(0,5).forEach((_,di)=>{
+      const extras=state['extras_'+ds+'_d'+di]||[];
+      extras.forEach(ex=>{
+        html+=`<div class="cal-detail-ex" style="border-color:rgba(200,245,90,0.2)">
+          <div class="cal-detail-name" style="color:var(--accent)">⭐ ${ex.name}</div>
+          <div class="cal-detail-sets">${ex.sets.map((v,s)=>'S'+(s+1)+': '+v+(ex.iso?'s':'×')).join(' · ')}</div>
+        </div>`;
+      });
+    });
+  }
+
+  html+=`</div>`;
+  el.innerHTML=html;
+}
+
+// ─── INIT ────────────────────────────────────────────────────
+function renderExtras(di){
+  const key='extras_'+todayStr()+'_d'+di;
+  const extras=state[key]||[];
+  if(!extras.length) return '';
+  return extras.map((ex,i)=>`
+    <div style="background:var(--surface);border:1px solid rgba(200,245,90,0.2);border-radius:var(--r);padding:12px 14px;margin-bottom:8px;display:flex;align-items:center;gap:10px">
+      <div style="flex:1">
+        <div style="font-family:var(--fh);font-size:13px;font-weight:700;color:var(--accent);margin-bottom:4px">⭐ ${ex.name}</div>
+        <div style="font-size:12px;color:var(--muted)">${ex.sets.map((r,s)=>'S'+(s+1)+': '+r+(ex.iso?'s':'×')).join(' · ')}</div>
+      </div>
+      <button onclick="deleteExtra(${di},${i})" style="background:none;border:1px solid rgba(245,90,140,0.3);border-radius:var(--r-sm);color:var(--push);font-size:11px;padding:4px 8px;cursor:pointer;flex-shrink:0">✕</button>
+    </div>`).join('');
+}
+function deleteExtra(di,idx){
+  const key='extras_'+todayStr()+'_d'+di;
+  if(!state[key]) return;
+  state[key].splice(idx,1);
+  saveState();
+  renderAll();
+}
+  
+function openExtraModal(di){
+  const name=prompt('Nome esercizio extra (es. Plank aggiuntivo):');
+  if(!name||!name.trim()) return;
+  const setsN=parseInt(prompt('Quante serie?')||'1');
+  if(!setsN||setsN<1) return;
+  const iso=confirm('È isometrico (tempo in secondi)? OK = sì, Annulla = no (ripetizioni)');
+  const sets=[];
+  for(let s=0;s<setsN;s++){
+    const v=parseInt(prompt(`Serie ${s+1} — ${iso?'secondi':'ripetizioni'}:`)||'0');
+    sets.push(v||0);
+  }
+  const key='extras_'+todayStr()+'_d'+di;
+  if(!state[key]) state[key]=[];
+  state[key].push({name:name.trim(),sets,iso});
+  saveState();
+  renderAll();
+}
+// ─── TIMER ───────────────────────────────────────────────────
+let timerInterval = null;
+let timerState = null;
+let wakeLock = null;
+
+async function requestWakeLock(){
+  try{
+    if('wakeLock' in navigator){
+      wakeLock = await navigator.wakeLock.request('screen');
+    }
+  }catch(e){}
+}
+function releaseWakeLock(){
+  if(wakeLock){ wakeLock.release(); wakeLock=null; }
+}
+
+function beep(freq=880, dur=150, vol=0.3){
+  try{
+    const ctx = new (window.AudioContext||window.webkitAudioContext)();
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.connect(g); g.connect(ctx.destination);
+    o.frequency.value = freq;
+    g.gain.setValueAtTime(vol, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime+dur/1000);
+    o.start(ctx.currentTime);
+    o.stop(ctx.currentTime+dur/1000);
+  }catch(e){}
+}
+
+function vibrateAndBeep(){ 
+  if(navigator.vibrate) navigator.vibrate([100,50,100]);
+  beep(880, 200, 0.3);
+}
+
+function getRestSeconds(chain){
+  const ex = getExDef(chain);
+  if(!ex) return 90;
+  const r = ex.rest||'';
+  if(r.includes('2 min')) return 120;
+  if(r.includes('90')) return 90;
+  if(r.includes('60')) return 60;
+  return 90;
+}
+
+function startIsoTimer(di, ci){
+  const chain = DAYS[di].exercises[ci].chain;
+  const ex = getExDef(chain);
+  const targetSecs = ex.reps || 30;
+  const sides = ex.sides || 1;
+  startPreCounter(targetSecs, ci, sides);
+}
+
+function startAmrapTimer(di, ci){
+  const chain = DAYS[di].exercises[ci].chain;
+  const ex = getExDef(chain);
+  const totalSecs = (ex.amrapMins||5)*60;
+  startAmrapPreCounter(totalSecs, ci);
+}
+
+function startAmrapPreCounter(totalSecs, exCardId){
+  clearTimer();
+  requestWakeLock();
+  let countdown = 3;
+  timerState = {type:'amrap-pre', total:3, remaining:countdown, exCardId, totalSecs};
+  renderTimerInCard(exCardId);
+  beep(440, 100, 0.2);
+  timerInterval = setInterval(()=>{
+    countdown--;
+    if(countdown <= 0){
+      clearInterval(timerInterval); timerInterval=null;
+      beep(660, 200, 0.4);
+      startAmrapExecTimer(totalSecs, exCardId);
+    } else {
+      timerState.remaining = countdown;
+      beep(440, 100, 0.2);
+      renderTimerInCard(exCardId);
+    }
+  }, 1000);
+}
+
+function startAmrapExecTimer(totalSecs, exCardId){
+  timerState = {type:'amrap', total:totalSecs, remaining:totalSecs, exCardId};
+  renderTimerInCard(exCardId);
+  timerInterval = setInterval(()=>{
+    timerState.remaining--;
+    if(timerState.remaining <= 0){
+      clearInterval(timerInterval); timerInterval=null;
+      vibrateAndBeep();
+      setTimeout(()=>beep(880,300,0.4),300);
+      setTimeout(()=>beep(880,300,0.4),700);
+      timerState=null;
+      releaseWakeLock();
+      renderTimerInCard(exCardId);
+      showToast('🏁 AMRAP terminato! Segna i giri!');
+    } else {
+      if(timerState.remaining===10) beep(440,100,0.15);
+      if(timerState.remaining===5) beep(440,100,0.2);
+      if(timerState.remaining===3) beep(440,100,0.2);
+      renderTimerInCard(exCardId);
+    }
+  }, 1000);
+}
+  
+function startPreCounter(targetSecs, exCardId, sidesRemaining=1, currentSide=1){
+  clearTimer();
+  requestWakeLock();
+  let countdown = 3;
+  timerState = {type:'pre', total:3, remaining:countdown, exCardId, targetSecs, sides:sidesRemaining, currentSide};
+  renderTimerInCard(exCardId);
+  beep(440, 100, 0.2);
+  timerInterval = setInterval(()=>{
+    countdown--;
+    if(countdown <= 0){
+      clearInterval(timerInterval);
+      timerInterval = null;
+      beep(660, 150, 0.3);
+      startExecTimer(targetSecs, exCardId, sidesRemaining, currentSide);
+    } else {
+      timerState.remaining = countdown;
+      beep(440, 100, 0.2);
+      renderTimerInCard(exCardId);
+    }
+  }, 1000);
+}
+
+function startExecTimer(targetSecs, exCardId, sides=1, currentSide=1){
+  let elapsed = 0;
+  let beeped = false;
+  timerState = {type:'exec', total:targetSecs, elapsed:0, exCardId, targetSecs, sides, currentSide};
+  renderTimerInCard(exCardId);
+  timerInterval = setInterval(()=>{
+    elapsed++;
+    timerState.elapsed = elapsed;
+    if(elapsed === targetSecs && !beeped){
+      beeped = true;
+      vibrateAndBeep();
+      setTimeout(()=>beep(880,150,0.3), 250);
+      // se ci sono altri lati, parte il pre-counter per il prossimo
+      if(currentSide < sides){
+        setTimeout(()=>{
+          clearInterval(timerInterval);
+          timerInterval=null;
+          startPreCounter(targetSecs, exCardId, sides - currentSide, currentSide+1);
+        }, 1500);
+      }
+    }
+    renderTimerInCard(exCardId);
+  }, 1000);
+}
+
+function startTimer(type, seconds, exCardId){
+  clearTimer();
+  requestWakeLock();
+  timerState = {type, total:seconds, remaining:seconds, exCardId};
+  renderTimerInCard(exCardId);
+  timerInterval = setInterval(()=>{
+    timerState.remaining--;
+    if(timerState.remaining <= 0){
+      clearInterval(timerInterval); timerInterval=null;
+      vibrateAndBeep();
+      timerState = null;
+      releaseWakeLock();
+      renderTimerInCard(exCardId);
+    } else {
+      if(timerState.remaining === 3) beep(440, 100, 0.15);
+      renderTimerInCard(exCardId);
+    }
+  }, 1000);
+}
+
+function clearTimer(){
+  if(timerInterval){ clearInterval(timerInterval); timerInterval=null; }
+  timerState=null;
+  releaseWakeLock();
+}
+
+function stopIsoTimer(ci){
+  if(!timerState || timerState.type !== 'exec') return;
+  const elapsed = timerState.elapsed || 0;
+  clearTimer();
+  // apri il modal con il tempo già precompilato
+  const chain = DAYS[currentDay].exercises[ci].chain;
+  const ex = getExDef(chain);
+  modalCtx = {di:currentDay, ci, si:findNextSet(currentDay, ci), chain};
+  currentRep = elapsed;
+  document.getElementById('modal-title').textContent = ex.name + ' — Serie '+(modalCtx.si+1);
+  document.getElementById('modal-sub').textContent = 'Secondi tenuti (modificabile):';
+  document.getElementById('rep-num').textContent = currentRep;
+  document.getElementById('modal').classList.add('open');
+}
+
+function findNextSet(di, ci){
+  const chain = DAYS[di].exercises[ci].chain;
+  const ex = getExDef(chain);
+  for(let s=0; s<ex.sets; s++){
+    if(!state[setKey(di,ci,s)]) return s;
+  }
+  return ex.sets-1;
+}
+
+function renderTimerInCard(exCardId){
+  const el = document.getElementById('timer-'+exCardId);
+  if(!el) return;
+  if(!timerState || timerState.exCardId !== exCardId){ el.innerHTML=''; return; }
+
+  const {type} = timerState;
+
+  if(type === 'pre'){
+    const {remaining, currentSide, sides} = timerState;
+    const sideLabel = (sides>1||currentSide>1) ? ` — LATO ${currentSide}` : '';
+    el.innerHTML=`
+      <div class="timer-bar" style="text-align:center">
+        <div class="timer-label">PREPARATI${sideLabel}</div>
+        <div class="timer-countdown" style="font-size:42px;text-align:center;padding:8px 0">${remaining}</div>
+      </div>`;
+    return;
+  }
+
+  if(type === 'exec'){
+    const {elapsed, targetSecs, currentSide, sides} = timerState;
+    const overTarget = elapsed >= targetSecs;
+    const display = elapsed;
+    const barPct = Math.min(Math.round((elapsed/targetSecs)*100), 100);
+    const sideLabel = sides>1 ? ` — LATO ${currentSide}` : '';
+    el.innerHTML=`
+      <div class="timer-bar">
+        <div class="timer-label">${overTarget ? '🔥 OLTRE IL TARGET!' : 'TIENI LA POSIZIONE'+sideLabel}</div>
+        <div class="timer-display">
+          <div class="timer-countdown ${overTarget?'urgent':''}">${display}"</div>
+          <div style="font-size:11px;color:var(--muted)">target: ${targetSecs}"</div>
+        </div>
+        <div class="timer-track">
+          <div class="timer-fill ${overTarget?'urgent':''}" style="width:${barPct}%;${overTarget?'background:var(--push)':'background:var(--core)'}"></div>
+        </div>
+        ${!overTarget||currentSide>=sides?`<button onclick="event.stopPropagation();stopIsoTimer(${exCardId})" style="width:100%;margin-top:8px;padding:10px;background:rgba(200,245,90,0.1);border:1px solid rgba(200,245,90,0.3);border-radius:var(--r-sm);color:var(--accent);font-family:var(--fh);font-size:13px;font-weight:700;cursor:pointer">
+          ⏹ Stop e registra ${display}"
+        </button>`:''}
+      </div>`;
+    return;
+  }
+
+  if(type === 'amrap-pre'){
+    const {remaining} = timerState;
+    el.innerHTML=`
+      <div class="timer-bar" style="text-align:center">
+        <div class="timer-label">PREPARATI — AMRAP</div>
+        <div class="timer-countdown" style="font-size:42px;text-align:center;padding:8px 0">${remaining}</div>
+      </div>`;
+    return;
+  }
+
+  if(type === 'amrap'){
+    const {total, remaining} = timerState;
+    const pct = Math.round((remaining/total)*100);
+    const mins = Math.floor(remaining/60);
+    const secs = remaining%60;
+    const display = mins>0?`${mins}:${secs.toString().padStart(2,'0')}`:`${remaining}`;
+    const urgentClass = remaining<=10?'urgent':remaining<=30?'warning':'';
+    el.innerHTML=`
+      <div class="timer-bar">
+        <div class="timer-label">🏃 AMRAP IN CORSO</div>
+        <div class="timer-display">
+          <div class="timer-countdown ${urgentClass}">${display}</div>
+          <div style="font-size:11px;color:var(--muted)">vai senza fermarti!</div>
+        </div>
+        <div class="timer-track">
+          <div class="timer-fill ${urgentClass}" style="width:${pct}%"></div>
+        </div>
+      </div>`;
+    return;
+  }
+  
+  // type === 'rest'
+  const {total, remaining} = timerState;
+  const pct = Math.round((remaining/total)*100);
+  const mins = Math.floor(remaining/60);
+  const secs = remaining%60;
+  const display = mins>0 ? `${mins}:${secs.toString().padStart(2,'0')}` : `${remaining}`;
+  const urgentClass = remaining<=5?'urgent':remaining<=10?'warning':'';
+  el.innerHTML=`
+    <div class="timer-bar">
+      <div class="timer-label">RIPOSO</div>
+      <div class="timer-display">
+        <div class="timer-countdown ${urgentClass}">${display}"</div>
+        <div style="font-size:11px;color:var(--muted)">poi riparte</div>
+      </div>
+      <div class="timer-track">
+        <div class="timer-fill ${urgentClass}" style="width:${pct}%"></div>
+      </div>
+    </div>`;
+}
+  function adminSet(key, value){
+  const s=JSON.parse(localStorage.getItem('caliAM_v3')||'{}');
+  s[key]=value;
+  localStorage.setItem('caliAM_v3',JSON.stringify(s));
+  renderAll();
+  alert('Fatto! '+key+' = '+value);
+}
+  // ─── EVOLUZIONE ──────────────────────────────────────────────
+const EVO_STAGES = [
+  {
+    id:0, emoji:'🛋️', name:'Il Divano',
+    desc:'Punto di partenza. Il corpo si ricorda cosa significa muoversi.',
+    req:'Inizia il programma',
+    weeksMin:0, levelsMin:0
+  },
+  {
+    id:1, emoji:'🚶', name:'Il Risveglio',
+    desc:'Le articolazioni si svegliano. Il respiro migliora. Qualcosa sta cambiando.',
+    req:'2 settimane + primi livelli completati',
+    weeksMin:2, levelsMin:3
+  },
+  {
+    id:2, emoji:'🏃', name:'Il Principiante',
+    desc:'Il corpo inizia ad adattarsi. Le prime flessioni normali compaiono.',
+    req:'4 settimane + livello 2 sbloccato',
+    weeksMin:4, levelsMin:8
+  },
+  {
+    id:3, emoji:'💪', name:'Il Costruttore',
+    desc:'I muscoli rispondono. Si vede la differenza nello specchio.',
+    req:'7 settimane + livello 3 sbloccato su più catene',
+    weeksMin:7, levelsMin:16
+  },
+  {
+    id:4, emoji:'🧗', name:"L'Atleta in Formazione",
+    desc:'Le skill base sono solide. Push-up, dip e plank sono diventati abitudine.',
+    req:'10 settimane + buona padronanza degli esercizi',
+    weeksMin:10, levelsMin:25
+  },
+  {
+    id:5, emoji:'🤸', name:'Il Calisteta',
+    desc:'Il corpo si muove bene. Le varianti avanzate iniziano ad essere accessibili.',
+    req:'14 settimane + livelli avanzati',
+    weeksMin:14, levelsMin:35
+  },
+  {
+    id:6, emoji:'🏋️', name:"L'Atleta",
+    desc:'Forza, mobilità e resistenza si equilibrano. Il corpo è uno strumento.',
+    req:'20 settimane + skill intermedie',
+    weeksMin:20, levelsMin:50
+  },
+  {
+    id:7, emoji:'⚡', name:'Il Guerriero',
+    desc:'Archer push-up, pistol squat, L-sit. Roba che prima sembrava impossibile.',
+    req:'28 settimane + skill avanzate',
+    weeksMin:28, levelsMin:65
+  },
+  {
+    id:8, emoji:'🦅', name:'Il Maestro',
+    desc:'Il calisthenics è uno stile di vita. Il corpo fa cose che la maggior parte delle persone non immagina.',
+    req:'40 settimane + padronanza completa',
+    weeksMin:40, levelsMin:80
+  },
+  {
+    id:9, emoji:'🤙', name:'Zero2Hero',
+    desc:'Dal divano al controllo totale del corpo. Questo eri tu. Guarda da dove sei partito.',
+    req:'52 settimane + tutti i livelli max',
+    weeksMin:52, levelsMin:100
+  }
+];
+
+function getTotalLevelsUnlocked(){
+  let total = 0;
+  Object.keys(CHAINS).forEach(chain=>{
+    total += getLevel(chain);
+  });
+  return total;
+}
+
+function getWeeksActive(){
+  // conta le settimane distinte in cui ci sono allenamenti
+  const weeks = new Set();
+  Object.keys(state).forEach(k=>{
+    if(k.startsWith('done_')){
+      const ds = k.replace('done_','').split('_')[0];
+      if(ds){
+        // calcola il numero di settimana ISO
+        const d = new Date(ds);
+        const startOfYear = new Date(d.getFullYear(),0,1);
+        const week = Math.ceil(((d-startOfYear)/86400000 + startOfYear.getDay()+1)/7);
+        weeks.add(d.getFullYear()+'_'+week);
+      }
+    }
+  });
+  return weeks.size;
+}
+
+function getCurrentStageIdx(weeks, levels){
+  let current = 0;
+  for(let i=0; i<EVO_STAGES.length; i++){
+    if(weeks >= EVO_STAGES[i].weeksMin && levels >= EVO_STAGES[i].levelsMin){
+      current = i;
+    }
+  }
+  return current;
+}
+
+function getEvoPercent(weeks, levels){
+  const maxWeeks = EVO_STAGES[EVO_STAGES.length-1].weeksMin;
+  const maxLevels = EVO_STAGES[EVO_STAGES.length-1].levelsMin;
+  const wPct = Math.min(weeks/maxWeeks, 1);
+  const lPct = Math.min(levels/maxLevels, 1);
+  return Math.round((wPct*0.4 + lPct*0.6)*100);
+}
+
+function showEvolution(){
+  document.getElementById('main-view').classList.add('hidden');
+  document.getElementById('history-view').classList.remove('visible');
+  document.getElementById('evolution-view').classList.add('visible');
+  document.getElementById('nav-today').classList.remove('active');
+  document.getElementById('nav-hist').classList.remove('active');
+  document.getElementById('nav-evo').classList.add('active');
+  renderEvolution();
+}
+
+function renderEvolution(){
+  const weeks = getWeeksActive();
+  const levels = getTotalLevelsUnlocked();
+  const currentIdx = getCurrentStageIdx(weeks, levels);
+  const pct = getEvoPercent(weeks, levels);
+  const current = EVO_STAGES[currentIdx];
+
+  let html = `<div class="evo-wrap">
+    <div class="evo-title">La tua evoluzione</div>
+    <div class="evo-sub">Settimane attive: <strong style="color:var(--accent)">${weeks}</strong> · Livelli sbloccati: <strong style="color:var(--accent)">${levels}</strong></div>
+    <div class="evo-progress-bar"><div class="evo-progress-fill" style="width:${pct}%"></div></div>
+    <div class="evo-pct">${pct}% del percorso completo · Fase attuale: ${current.name}</div>
+  </div>
+  <div class="evo-stages">`;
+
+  EVO_STAGES.forEach((stage, i)=>{
+    const isUnlocked = weeks >= stage.weeksMin && levels >= stage.levelsMin;
+    const isCurrent = i === currentIdx;
+    const isLocked = !isUnlocked;
+    const stateClass = isCurrent ? 'current' : isUnlocked ? 'unlocked' : 'locked';
+    const badge = isCurrent ? '<span class="evo-badge now">ORA</span>' : isUnlocked ? '<span class="evo-badge done">✓</span>' : '<span class="evo-badge locked">🔒</span>';
+
+    html += `<div class="evo-stage ${stateClass}">
+      <div class="evo-figure">${stage.emoji}</div>
+      <div class="evo-info">
+        <div class="evo-stage-name">${stage.name}</div>
+        <div class="evo-stage-desc">${stage.desc}</div>
+        <div class="evo-stage-req">📍 ${stage.req}</div>
+      </div>
+      ${badge}
+    </div>`;
+  });
+
+  html += `</div>`;
+  document.getElementById('evo-content').innerHTML = html;
+}
+function renderAll(){ renderTabs(); renderDay(); renderStreak(); }
+function updateDate(){ document.getElementById('topbar-date').textContent=new Date().toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long'}); }
+
+loadState();
+applyPendingLevels();
+currentDay=getTodayIdx();
+updateDate();
+setTimeout(()=>{ document.getElementById('splash').classList.add('hide'); renderAll(); },1200);
+</script>
+</body>
+</html>
